@@ -53,7 +53,18 @@ Schema: [`../../schemas/lod.schema.json`](../../schemas/lod.schema.json). Exampl
 
 Unlike the ten SVG renderers this one does **not** fill `assets/template.html`.
 A LOD canvas is a DOM + camera engine, not a static SVG scene, so the renderer
-emits its own single-file shell with the engine, stylesheet and data inlined.
+emits its own shell page plus an on-demand data directory:
+
+```
+likec4.lod.html     shell: engine + stylesheet, no diagram data
+likec4.lod.data/    lod.index.json (root layer) + one chunk per card
+```
+
+The page fetches `lod.index.json` on load and only pulls a card's chunk when
+that card is clicked — a flow card fetches its next layer, a markdown card
+fetches its rendered body. There is no single-file offline variant.
+(`archify deliver` still needs one file for its transactional commit, so it
+sets `ARCHIFY_LOD_INLINE=1` and the renderer inlines the same bundle there.)
 Input loading, schema validation, diagnostics and the atomic output write are
 still the shared ones (`loadDiagram` / `publishOutputAtomically`).
 
@@ -136,61 +147,47 @@ Rules the renderer relies on:
   and fetches the payload only when you first click it. This is what keeps a
   500-node system from being one giant JSON.
 
-## Authoring source: YAML for structure, Markdown for content
+## Authoring source: one folder tree, a line-based text format
 
 Nothing in this pipeline parses Markdown to recover structure. Topology is a
-machine-readable file; prose is Markdown and is rendered by `marked`.
+line-based plain-text format that an LLM can write without indentation traps;
+prose is Markdown rendered by `marked` at build time.
 
 ```
 examples/likec4/
-├── graph.yaml     结构：谁是谁的子节点、顺序、边、跨层边、尺寸
-└── cards/*.md     内容：纯 CommonMark，一个概念一张卡
+├── index.lod            这一层的流程
+├── <id>.md              卡片 <id> 的内容：纯 CommonMark
+└── <id>/index.lod       卡片 <id> 的内容：又一张流程（同一个格式）
 ```
 
-```yaml
-# graph.yaml
-version: 1
-title: 一次下单请求怎么走完
-hint: 悬停亮起 · 单击卡片看它内部怎么做
-output: order.lod.html        # deliver 用它推可移植路径
-quality: showcase             # standard | showcase
-nodes:
-  - id: gateway
-    title: 网关
-    summary: 所有流量从这里进来
-    size: [330, 120]          # 可选；省略按正文估
-    card: cards/gateway.md    # 可选；省略则是纯容器
-    nodes:                    # 子节点，列表顺序就是显示顺序
-      - id: limit
-        title: 限流
-        card: cards/limit.md
-      - id: auth
-        title: 验签
-        card: cards/auth.md
-    edges:                    # 本层边：只写本层的 id
-      - { from: limit, to: auth, label: 通过才验签 }
-edges:                        # 根层边
-  - { from: gateway, to: order, label: 路由过去 }
-cross_edges:                  # 跨容器：写完整路径
-  - { from: gateway, to: notify, label: 兜底重试 }
+`index.lod` — one record per line, fields separated by `|`; no indentation,
+no quotes, no braces. Blank lines and `#` comments are ignored.
+
 ```
+title | 一次下单请求怎么走完        # 仅根
+hint  | 悬停亮起 · 单击卡片看内部    # 仅根
+node  | gateway | 网关 | 所有流量从这里进来    # node | id | 标题 | 摘要?
+warn  | retry                                # 标记警告卡
+edge  | gateway -> order | 路由过去          # 端点必须是本层 node
+cross | model -> mcp | 工具直接读模型        # 仅根，写从根出发的完整路径
+```
+
+Rules the compiler enforces (it fails loudly, with `file:line`):
+
+- `id` 只能 `[A-Za-z0-9_-]+`，同一层内唯一。
+- `edge` 两端必须是本层声明过的 `node`；跨层的写 `cross`，用从根出发的路径
+  （`model -> mcp`），拼错就报错。
+- `<id>.md` 与 `<id>/index.lod` 不能同时存在（一张卡要么是正文，要么是流程）。
+- 目录里没被 `node` 声明的 `.md` / 子目录、子目录缺 `index.lod`，都报错。
 
 ```sh
-node build-lod-data.mjs examples/likec4 -o ../../examples/likec4.lod.json
-node build-lod-data.mjs examples/likec4 -o build/lod.json --split build/system
+cd renderers/lod
+node build-lod-data.mjs examples/likec4 -o ../../examples/likec4.lod.json \
+  --output likec4.lod.html --quality showcase
 ```
 
-`cards/*.md` 里就是 Markdown 本身：列表、代码块、表格、加粗、行内代码都由
-`vendor/marked.esm.js`（MIT）在构建期渲染成 HTML 存进 IR，运行时没有解析器，
-产物离线可用。
-
-Rules the compiler enforces (it fails loudly instead of guessing):
-
-- `id` 不能带空格或斜杠；同一层内 id 唯一。
-- `edges[].from/to` 必须是**本层**的兄弟；跨容器写 `cross_edges`，用完整路径
-  （`gateway/limit`），拼错就报错。
-- `card` 指向的文件必须存在。
-- 根 `_index.md`、`## 顺序`、`## 边` 那些约定已经删除——结构只有 YAML 一个来源。
+`<id>.md` 就是 Markdown 本身，由 `vendor/marked.esm.js`（MIT）在构建期渲染
+成 HTML 存进 IR；运行时没有 Markdown 解析器。
 
 ## How far the Archify plumbing reaches
 
@@ -216,12 +213,12 @@ every downstream gate keeps working unchanged. The nine checks worth knowing:
 | Check | What it proves |
 | --- | --- |
 | `canvas_root` | the empty host `<div id="lod-root">` is there |
-| `canvas_data` / `canvas_diagram_type` | the embedded data parses and is a `lod` document |
+| `canvas_data` / `canvas_diagram_type` | the data directory (or inline bundle) parses and is a `lod` document |
 | `canvas_roots` | at least one root node |
-| `canvas_unique_ids` | no duplicate node ids anywhere in the tree |
-| `canvas_edge_endpoints` | every edge, at every depth, names a node that exists |
+| `canvas_unique_ids` | no duplicate id within a layer, no duplicate full path, every chunk resolvable |
+| `canvas_edge_endpoints` | every edge, at every depth, names a node that exists in its layer |
 | `canvas_engine` | `createLodCanvas` is inlined |
-| `canvas_self_contained` | no remote script/style/image — the file opens offline |
+| `canvas_self_contained` | no remote script/style/image |
 | `canvas_title` | a non-empty `<title>` |
 
 Because the artifact carries `data-quality-profile`, `validate` rejects a

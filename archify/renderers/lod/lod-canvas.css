@@ -87,7 +87,7 @@
 
 /* 叶子：实色填充 + 浅色文字 */
 .lodc-host .lf{
-  position:absolute;border-radius:6px;background:var(--c-fill);
+  position:absolute;inset:0;border-radius:6px;background:var(--c-fill);
   border:1px solid var(--c-stroke);padding:8px 10px;overflow:hidden;
   box-shadow:0 1px 2px rgba(16,24,40,.10),0 1px 8px rgba(16,24,40,.06);
 }
@@ -96,6 +96,11 @@
   color:var(--c-hi);margin-bottom:3px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;
 }
+.lodc-host .lf .lsum{
+  font-size:9.8px;line-height:1.45;color:color-mix(in srgb,var(--c-hi) 84%,transparent);
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.lodc-host .lf.fail{outline:2px solid #f59e0b;outline-offset:-2px}
 .lodc-host .lf pre{
   margin:0;font:8.8px/1.5 "Fira Code",ui-monospace,SFMono-Regular,Menlo,monospace;
   color:color-mix(in srgb,var(--c-hi) 90%,transparent);white-space:pre;

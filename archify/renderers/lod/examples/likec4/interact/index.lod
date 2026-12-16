@@ -1,0 +1,4 @@
+node | zoom | 缩放平移
+node | drill | 下钻
+
+edge | zoom -> drill | 放大了再下钻

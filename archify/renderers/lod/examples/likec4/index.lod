@@ -1,0 +1,44 @@
+title | LikeC4 是怎么跑起来的
+hint | 从上往下读一遍 · 悬停亮起 · 单击卡片看它内部怎么做
+
+node | src | 你写的 .c4 文件 | 几行文本，说清系统长什么样
+node | cli | 命令行 | 一条命令出图或起服务
+node | mcp | AI 的入口 | 模型不光给人看，也给 AI 查
+node | vscode | 编辑器插件 | 边写边看，不用切窗口
+node | parser | 语法解析 | 把文本变成程序能推理的结构
+node | lsp | 语言服务 | 补全、跳转、报错，都从这份模型来
+node | model | 语义模型 | 一张「谁是谁、谁连谁」的表
+node | check | 校验器 | 画之前先把明显错的挑出来
+node | views | 视图 | 模型的一个切片，不是另一份模型
+node | styles | 样式 | 配色、字号、密度，都是数据不是代码
+node | layout | 布局 | 决定每个框放哪、线怎么绕
+node | diagram | 画框 | 每个元素变成一个矩形
+node | router | 画线 | 线要绕开卡片，不能从字上压过去
+node | interact | 交互 | 能点、能拖、能放大
+node | export | 导出图片 | png / svg，拿去贴文档
+node | site | 静态站点 | 一整套图 + 侧边导航
+node | preview | 编辑器内嵌 | 不离开代码就看到图
+
+edge | src -> parser | 文本
+edge | cli -> parser | 读工程
+edge | vscode -> lsp | 请求
+edge | parser -> lsp | 语法树直接喂过去
+edge | parser -> model | 语法树
+edge | mcp -> model | 直接查
+edge | model -> check | 过一遍
+edge | model -> views | 切片
+edge | views -> styles | 决定观感
+edge | check -> layout | 错的就别画
+edge | views -> layout | 要画哪块
+edge | styles -> layout | 尺寸与配色
+edge | layout -> diagram | 每个框的坐标
+edge | layout -> router | 每条线的两端
+edge | layout -> interact | 位置与缩放
+edge | diagram -> export | 导一张
+edge | diagram -> site | 一整套图
+edge | router -> site | 线也算进去
+edge | interact -> preview | 嵌进编辑器
+edge | cli -> export | 一条命令出图
+edge | vscode -> preview | 在编辑器里看
+
+cross | model -> mcp | 工具直接读模型

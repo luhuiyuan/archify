@@ -56,30 +56,56 @@ function assertDiagram(output, document, collection) {
     return;
   }
   if (document.diagram_type === 'lod') {
-    // A LOD canvas is data plus a DOM engine: there is no SVG scene to inspect,
-    // so the static artifact must carry the authored tree and the engine.
+    // A LOD canvas is a shell page plus either a folder of chunks fetched on
+    // demand, or (when delivered as one file) the same bundle inlined.
     const html = fs.readFileSync(output, 'utf8');
     assert.match(html, /data-archify-artifact="canvas"/, 'the canvas artifact must declare its family');
     assert.match(html, /function createLodCanvas\(/, 'the canvas engine must be inlined');
-    const embedded = /const __lodData = (\{[\s\S]*?\});\n/.exec(html);
-    assert.ok(embedded, 'the canvas must embed its diagram data');
-    const data = JSON.parse(embedded[1].replace(/<\\\//g, '</'));
-    const ids = [];
-    const walk = (nodes) => {
+    const meta = /<meta name="archify-lod-data" content="([^"]+)"/.exec(html);
+    const inline = /<script type="application\/json" id="lod-inline-data">([\s\S]*?)<\/script>/.exec(html);
+    let index; let readChunk;
+    if (meta) {
+      const dataDir = path.resolve(path.dirname(output), meta[1]);
+      index = JSON.parse(fs.readFileSync(path.join(dataDir, 'lod.index.json'), 'utf8'));
+      readChunk = rel => JSON.parse(fs.readFileSync(path.join(dataDir, rel), 'utf8'));
+    } else {
+      assert.ok(inline, 'the shell must point at its data directory or inline the bundle');
+      const bundle = JSON.parse(inline[1]);
+      index = bundle.index;
+      readChunk = rel => { const v = bundle.chunks[rel]; return typeof v === 'string' ? JSON.parse(v) : v; };
+    }
+    assert.equal(index.diagram_type, 'lod');
+    const faces = [];
+    const walkFaces = (nodes) => {
       for (const node of nodes || []) {
-        ids.push(node.id);
-        for (const edge of node.edges || []) {
-          assert.ok(edge.from && edge.to, `${node.id} declares an edge without both endpoints`);
+        faces.push(node);
+        if (node.file) {
+          const chunk = readChunk(node.file);
+          for (const edge of chunk.edges || []) {
+            assert.ok(edge.from && edge.to, `${node.id} declares an edge without both endpoints`);
+          }
+          walkFaces(chunk.children);
         }
-        walk(node.children);
+        if (node.md) {
+          const chunk = readChunk(node.md);
+          assert.equal(typeof chunk.html, 'string', `${node.id} markdown chunk must carry html`);
+        }
       }
     };
-    walk(data.roots);
+    walkFaces(index.roots);
+    const authored = [];
+    const walkDocument = (nodes) => {
+      for (const node of nodes || []) { authored.push(node); walkDocument(node.children); }
+    };
+    walkDocument(document.roots);
     for (const item of document.roots) {
-      assert.ok(ids.includes(item.id), `the canvas is missing authored root node ${item.id}`);
-      assert.ok(html.includes(item.title), `the canvas must retain the authored title ${item.title}`);
+      const face = index.roots.find(root => root.id === item.id);
+      assert.ok(face, `the root chunk is missing authored node ${item.id}`);
+      assert.equal(face.title, item.title);
     }
-    assert.equal(ids.length, new Set(ids).size, 'canvas node ids must be unique');
+    assert.equal(faces.length, authored.length, 'every authored node must appear in exactly one chunk');
+    assert.equal(new Set(faces.map(face => face.id + '\u0000' + face.title)).size, faces.length,
+      'chunk faces must be unique');
     return;
   }
   const svg = elements.find((node) => node.tagName === 'svg' && attribute(node, 'role') === 'img');

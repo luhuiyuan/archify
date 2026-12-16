@@ -1,0 +1,6 @@
+node | workspace | 三段结构
+node | element | 元素声明
+node | relation | 关系一行
+
+edge | workspace -> element | 里面声明
+edge | element -> relation | 连起来

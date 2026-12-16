@@ -1,44 +1,77 @@
 /**
  * Canvas artifact checks for the `lod` renderer.
  *
- * The shared checker in `scripts/check-render-output.mjs` verifies an SVG
- * scene: exactly one `<svg>`, a viewBox, drawn geometry per authored node. A
- * LOD canvas has none of that — it ships data plus a DOM engine — so it is a
- * separate artifact family with its own checks, dispatched the same way the
- * Explainers are.
+ * A LOD artifact is a shell page plus a data directory: the shell inlines the
+ * engine and CSS, while the diagram's layers live in `*.data/lod.index.json`
+ * and one chunk per card, fetched on demand. The shared checker in
+ * `scripts/check-render-output.mjs` verifies an SVG scene, so this canvas
+ * family is claimed before those checks run and returns the same receipt shape.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 
 const MARKER = /data-archify-artifact\s*=\s*["']?canvas["']?/i;
+const metaContent = (html, name) => {
+  const m = new RegExp(`<meta\\s+name=["']${name}["']\\s+content=["']([^"']+)["']`, 'i').exec(html);
+  return m ? m[1] : null;
+};
 
 export function isCanvasArtifact(html) {
   return MARKER.test(html);
 }
 
-const extractData = html => {
-  const m = /const __lodData = (\{[\s\S]*?\});\n/.exec(html);
-  if (!m) return null;
-  try {
-    return JSON.parse(m[1].replace(/<\\\//g, '</'));
-  } catch {
-    return null;
-  }
-};
+/** Load `lod.index.json` and every chunk it points to, validating each layer. */
+function walkData(loadChunk, index) {
+  const nodes = [];
+  const problems = [];
+  let edges = 0;
 
-/** Every id in the tree, parents as well as leaves, in document order. */
-function collectIds(roots, out = []) {
-  for (const node of roots || []) {
-    out.push(node.id);
-    collectIds(node.children, out);
-  }
-  return out;
-}
+  const readChunk = (rel, what) => {
+    let chunk = null;
+    try { chunk = loadChunk(rel); } catch {}
+    if (!chunk) problems.push(`chunk referenced as ${what} is missing or not JSON: ${rel}`);
+    return chunk;
+  };
 
-function collectEdges(roots, out = []) {
-  for (const node of roots || []) {
-    for (const edge of node.edges || []) out.push({ ...edge, scope: node.id });
-    collectEdges(node.children, out);
+  const walkLayer = (children, prefix, layerEdges, scope) => {
+    const local = new Set();
+    for (const child of children || []) {
+      if (!child || typeof child.id !== 'string') {
+        problems.push(`${scope || '/'}: a node has no string id`);
+        continue;
+      }
+      if (local.has(child.id)) problems.push(`${scope || '/'}: duplicate id "${child.id}" in the same layer`);
+      local.add(child.id);
+      const nodePath = prefix ? `${prefix}/${child.id}` : child.id;
+      nodes.push({ ...child, path: nodePath });
+      if (child.file) {
+        const chunk = readChunk(child.file, `${nodePath} flow`);
+        if (chunk) walkLayer(chunk.children, nodePath, chunk.edges, nodePath);
+      }
+      if (child.md) {
+        const chunk = readChunk(child.md, `${nodePath} markdown`);
+        if (chunk && typeof chunk.html !== 'string') {
+          problems.push(`${nodePath}: markdown chunk has no html string`);
+        }
+      }
+    }
+    for (const edge of layerEdges || []) {
+      edges += 1;
+      for (const end of [edge.from, edge.to]) {
+        if (!local.has(end)) problems.push(`${scope || '/'}: edge ${edge.from} -> ${edge.to} names a node that is not in this layer`);
+      }
+    }
+  };
+
+  walkLayer(index.roots, '', index.edges, '');
+  const paths = new Set(nodes.map(n => n.path));
+  for (const edge of index.crossEdges || []) {
+    edges += 1;
+    for (const end of [edge.from, edge.to]) {
+      if (!paths.has(end)) problems.push(`crossEdges: ${edge.from} -> ${edge.to} names a missing path`);
+    }
   }
-  return out;
+  return { nodes, problems, edges };
 }
 
 export function checkCanvasHtml(html, { file = '<memory>', artifact } = {}) {
@@ -60,50 +93,64 @@ export function checkCanvasHtml(html, { file = '<memory>', artifact } = {}) {
 
   check('canvas_root', /<div id="lod-root"><\/div>/.test(html),
     ['the page must contain the empty canvas host <div id="lod-root"></div>']);
-
-  const data = extractData(html);
-  check('canvas_data', Boolean(data), ['the embedded diagram data must parse as JSON']);
-  check('canvas_diagram_type', data?.diagram_type === 'lod' || data?.schema === 'lod-canvas/1',
-    [`embedded data must be a lod document (found ${JSON.stringify(data?.diagram_type ?? data?.schema ?? null)})`]);
-
-  const profile = /data-quality-profile\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] || 'standard';
-
-  const roots = data?.roots || [];
-  check('canvas_roots', roots.length > 0, ['a lod document needs at least one root node']);
-
-  const ids = collectIds(roots);
-  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
-  check('canvas_unique_ids', duplicates.length === 0,
-    duplicates.length ? [`duplicate node ids: ${[...new Set(duplicates)].join(', ')}`] : []);
-
-  // 每一层都是一个独立坐标系：边只在本层的兄弟之间连，跨容器要写 cross_edges。
-  const dangling = [];
-  const checkLevel = (scope, children, edges) => {
-    const local = new Set(children.map(child => child.id.split('/').pop()));
-    for (const edge of edges || []) {
-      for (const end of [edge.from, edge.to]) {
-        if (!local.has(end)) dangling.push(`${scope || '/'}: ${edge.from} -> ${edge.to} names a missing node`);
-      }
-    }
-    children.forEach(child => checkLevel(child.id, child.children || [], child.edges || []));
-  };
-  checkLevel('/', roots, data?.edges || []);
-  for (const edge of data?.cross_edges || []) {
-    for (const end of [edge.from, edge.to]) {
-      if (!ids.includes(end)) dangling.push(`cross_edges: ${edge.from} -> ${edge.to} names a missing node`);
-    }
-  }
-  check('canvas_edge_endpoints', dangling.length === 0, dangling);
-
-  const edgeCount = collectEdges(roots).length + (data?.edges?.length || 0) + (data?.cross_edges?.length || 0);
   check('canvas_engine', /function createLodCanvas\(/.test(html),
     ['the canvas engine must be inlined into the page']);
-
   check('canvas_self_contained', !/<(?:script|link|img)[^>]+(?:src|href)\s*=\s*["']https?:/i.test(html),
-    ['the artifact must not load remote scripts, styles or images']);
-
+    ['the shell must not load remote scripts, styles or images']);
   check('canvas_title', /<title>[^<]*\S[^<]*<\/title>/.test(html),
     ['the page needs a non-empty <title>']);
+
+  // 数据目录写在 <meta name="archify-lod-data"> 里；deliver 的内联包走 #lod-inline-data。
+  const dataBase = metaContent(html, 'archify-lod-data');
+  const inlineM = /<script type="application\/json" id="lod-inline-data">([\s\S]*?)<\/script>/.exec(html);
+  const indexFile = 'lod.index.json';
+  let index = null;
+  let loadChunk = null;
+  let tree = { nodes: [], problems: [], edges: 0 };
+  if (inlineM) {
+    try {
+      const bundle = JSON.parse(inlineM[1].replace(/<\\\//g, '</'));
+      index = bundle.index;
+      loadChunk = rel => { const v = bundle.chunks[rel]; return typeof v === 'string' ? JSON.parse(v) : v; };
+      check('canvas_data', Boolean(index && index.roots), []);
+      if (!index || !index.roots) check('canvas_data', false, ['the inline bundle has no index']);
+    } catch (e) {
+      check('canvas_data', false, [`cannot parse the inline bundle: ${e.message}`]);
+    }
+  } else if (!dataBase) {
+    check('canvas_data', false, ['the page must configure a dataBase directory to fetch layers from']);
+  } else if (!fs.existsSync(file)) {
+    check('canvas_data', false, [`cannot resolve the data directory: artifact file ${file} is not on disk`]);
+  } else {
+    const dataDir = path.resolve(path.dirname(file), dataBase);
+    try {
+      index = JSON.parse(fs.readFileSync(path.join(dataDir, indexFile), 'utf8'));
+      loadChunk = rel => JSON.parse(fs.readFileSync(path.resolve(dataDir, rel), 'utf8'));
+      check('canvas_data', true);
+    } catch (e) {
+      check('canvas_data', false, [`cannot read ${path.join(dataBase, indexFile)}: ${e.message}`]);
+    }
+  }
+
+  check('canvas_diagram_type', index?.diagram_type === 'lod',
+    [`the root index must declare diagram_type "lod" (found ${JSON.stringify(index?.diagram_type ?? null)})`]);
+  const roots = index?.roots || [];
+  check('canvas_roots', roots.length > 0, ['a lod document needs at least one root node']);
+
+  let profile = 'standard';
+  if (index && loadChunk) {
+    tree = walkData(loadChunk, index);
+    profile = index.quality_profile || /data-quality-profile\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] || 'standard';
+  }
+  const paths = tree.nodes.map(n => n.path);
+  const duplicates = [...new Set(paths.filter((p, i) => paths.indexOf(p) !== i))];
+  const structureProblems = [
+    ...duplicates.map(p => `duplicate node path: ${p}`),
+    ...tree.problems.filter(p => !p.includes('edge') && !p.startsWith('crossEdges')),
+  ];
+  check('canvas_unique_ids', structureProblems.length === 0, structureProblems);
+  const edgeProblems = tree.problems.filter(p => p.includes('edge') || p.startsWith('crossEdges'));
+  check('canvas_edge_endpoints', edgeProblems.length === 0, edgeProblems);
 
   const errors = checks.filter(c => !c.ok).length;
   return {
@@ -119,7 +166,7 @@ export function checkCanvasHtml(html, { file = '<memory>', artifact } = {}) {
       status: errors ? 'fail' : 'pass',
       summary: { errors, warnings: 0 },
       issues: diagnostics,
-      metrics: { nodes: ids.length, edges: edgeCount, roots: roots.length },
+      metrics: { nodes: paths.length, edges: tree.edges, roots: roots.length },
     },
   };
 }

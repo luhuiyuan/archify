@@ -1,0 +1,6 @@
+node | slice | 切片
+node | include | 包含规则
+node | seq | 时序视图
+
+edge | slice -> include | 按规则挑
+edge | include -> seq | 也能出时序

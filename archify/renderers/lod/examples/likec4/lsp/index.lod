@@ -1,0 +1,4 @@
+node | complete | 补全
+node | hover | 悬停与跳转
+
+edge | complete -> hover | 共用一份上下文

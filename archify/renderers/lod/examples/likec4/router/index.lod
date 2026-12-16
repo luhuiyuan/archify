@@ -1,0 +1,4 @@
+node | bezier | 相邻层之间
+node | lane | 跳层怎么走
+
+edge | bezier -> lane | 跳层走通道

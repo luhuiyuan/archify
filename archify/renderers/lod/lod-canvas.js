@@ -202,7 +202,8 @@ function nodeOf(spec, lv, parent){
     w0: spec.w || W0, h0: spec.h || H0,
     edges: spec.edges || [], kids: [],
     _lv: lv, _k: Math.pow(K, lv), _d: 0, _open: false, _p: parent || null,
-    _file: spec.file || null,
+    _file: spec.file || spec.md || null,
+    _md: !!spec.md, _count: spec.n || 0,
   };
   if (spec.html) { n.kind = 'md'; n.html = spec.html; }
   if (spec.kind === 'code')    n.code  = spec.body || '';
@@ -221,8 +222,9 @@ function leafDOM(n){
   const d = document.createElement('div');
   d.className = 'lf' + (n.warn ? ' warn' : '');
   let h = `<div class="lt">${n.t}</div>`;
-  // md：正文是构建期用 marked 渲染好的 HTML，运行时不再解析 Markdown。
-  if (n.kind === 'md') h += `<div class="md">${n.html || ''}</div>`;
+  if (n.s) h += `<div class="lsum">${n.s}</div>`;
+  // md 正文是构建期用 marked 渲染好的 HTML，点击后才 fetch 回来放进 .md。
+  if (n.html != null) h += `<div class="md">${n.html}</div>`;
   if (n.kind === 'code') h += `<pre>${String(n.code || '').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`;
   if (n.kind === 'text') h += `<div class="tx">${(n.lines||[]).join('<br>')}</div>`;
   if (n.kind === 'metrics') h += (n.rows||[]).map(([k,v])=>
@@ -233,15 +235,16 @@ function leafDOM(n){
 
 function mountLeaf(n){
   const lf = leafDOM(n);
-  lf.style.left = '0'; lf.style.top = '0';
-  lf.style.width = n.w0 + 'px'; lf.style.height = n.h0 + 'px';
   n._el.appendChild(lf);
+  n._lf = lf;
+  n._lfSum = lf.querySelector('.lsum');
+  n._lfMd = lf.querySelector('.md');
 }
 
 function mountBox(n){
   const box = document.createElement('div');
   box.className = 'box';
-  const meta = n._file ? '单击展开 · 内容另存' : `${n.kids.length} 个节点 · 单击展开`;
+  const meta = n._file && !n._count ? '单击展开' : `${n._count || n.kids.length} 个节点 · 单击展开`;
   box.innerHTML = `<div class="hd"><span class="t">${n.t}</span><span class="b">L${n._lv}</span></div>
       ${n.s?`<div class="sum">${n.s}</div>`:''}
       <svg class="wires"><g class="own"></g></svg>
@@ -265,7 +268,7 @@ function mountBox(n){
 
 function mount(n){
   ensurePal(n);
-  if (n.kids.length || n._file) mountBox(n); else mountLeaf(n);
+  if (n.kids.length || (n._file && !n._md)) mountBox(n); else mountLeaf(n);
 }
 
 function build(spec, lv, parent){
@@ -295,9 +298,42 @@ function hydrate(n, spec){
   dirty = true;
 }
 
-/* 空壳节点：展开前先去把它的内部取回来 */
+/* 首次点击才去取内容：流程卡取下一层，md 卡取正文 */
+function fillLeafMd(n, chunk){
+  n.html = chunk.html || '';
+  n.kind = 'md';
+  n._fullW = chunk.w || n.w0;
+  n._fullH = chunk.h || n.h0;
+  n._mdLoaded = true;
+  n._el.innerHTML = '';
+  mountLeaf(n);
+  n._d = 0;                         // 和容器一样从卡面长到正文
+}
+
 let pendingFly = null;
 async function activate(n){
+  if (n._md){
+    if (n._loading) return;
+    if (!n._mdLoaded){
+      n._loading = true;
+      try {
+        const doc = await getJSON(new URL(DATA_BASE + n._file, BASE_URL));
+        fillLeafMd(n, doc);
+        n._open = true;
+        if (options.onActivate) options.onActivate({ id:n.id, title:n.t, open:true });
+      } catch (e) {
+        n._mdFail = true;
+        if (n._lf) n._lf.classList.add('fail');
+      }
+      n._loading = false;
+      dirty = true;
+      return;
+    }
+    if (options.onActivate) options.onActivate({ id:n.id, title:n.t, open:!n._open });
+    n._open = !n._open;
+    dirty = true;
+    return;
+  }
   if (n._file && !n.kids.length){
     if (n._loading) return;
     n._loading = true;
@@ -310,9 +346,10 @@ async function activate(n){
       if (n._meta) n._meta.textContent = '载入失败 · ' + n._file;
     }
     n._loading = false;
+    dirty = true;
     return;
   }
-  if (!n.kids.length) return;              // 叶子没有内部可展开
+  if (!n.kids.length) return;              // 没有内容的空叶子
   if (options.onActivate) options.onActivate({ id:n.id, title:n.t, open:!n._open });
   n._open = !n._open;
   dirty = true;                     // 展开就在原地长，镜头不动
@@ -325,7 +362,7 @@ function arrange(n){
 
   const L = n.kids.map(()=>0);
   const E = [];
-  (ALL_EDGES.length ? ALL_EDGES : (n.edges||[])).forEach(e=>{
+  (n.edges || []).forEach(e=>{
     const a = Array.isArray(e) ? e[0] : e.from;
     const b = Array.isArray(e) ? e[1] : e.to;
     const t = Array.isArray(e) ? (e[2]||'') : (e.label||'');
@@ -382,7 +419,14 @@ function dOf(n){
 function measure(n){
   const d = n._d || 0;
   if (!n.kids || !n.kids.length){
-    n._sw = n._dwF; n._sh = n._dhF;
+    if (n._mdLoaded){
+      n._dwF = n._fullW || n.w0;
+      n._dhF = n._fullH || n.h0;
+      n._sw = lerp(n.w0, n._dwF, d);
+      n._sh = lerp(n.h0, n._dhF, d);
+    } else {
+      n._sw = n._dwF = n.w0; n._sh = n._dhF = n.h0;
+    }
     return { w:n._sw, h:n._sh };
   }
   n.kids.forEach(measure);
@@ -437,7 +481,15 @@ function place(n, x, y, w, h, ox, oy, pk, reveal){
     }
   }
 
-  if (!n.kids || !n.kids.length) return;
+  if (!n.kids || !n.kids.length){
+    if (n._lf){
+      if (n._lfSum) n._lfSum.style.opacity = clamp(1 - d*2.4, 0, 1).toFixed(3);
+      if (n._lfMd){
+        n._lfMd.style.opacity = clamp((d - 0.12) * 2.2, 0, 1).toFixed(3);
+      }
+    }
+    return;
+  }
 
   const wo = clamp((d-0.3)*2.0, 0, 1).toFixed(3);
   n._wires.style.opacity = wo;
@@ -1018,7 +1070,7 @@ addEventListener('resize', ()=>dirty=true);
     if (els.hintEl && data.hint != null) els.hintEl.innerHTML = data.hint;
     ROOTS = (data.roots || []).map(sp => build(sp, 0, null));
     ROOTS.forEach(n => world.appendChild(n._el));
-    if (els.srcEl) els.srcEl.textContent = data.source === 'files' ? '数据：分文件' : '';
+    if (els.srcEl) els.srcEl.textContent = data.source === 'files' ? '按需加载 · 点击卡片取数据' : '';
     // 首帧的度量会随字体/布局再收敛一次，下一帧再取一次景就稳了
     fit(0);
     requestAnimationFrame(() => { fit(0); });

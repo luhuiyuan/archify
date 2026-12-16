@@ -1,0 +1,4 @@
+node | palette | 配色
+node | type | 字号
+
+edge | palette -> type | 一起决定观感

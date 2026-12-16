@@ -1,183 +1,281 @@
 /**
- * graph.yaml + cards/*.md  ->  Archify `lod` document
+ * 行式源目录  ->  Archify `lod` 文档（编译期 IR）
  *
- * 分工是硬的：
- *   结构（谁是子节点、顺序、边、跨层边、尺寸）只在 graph.yaml 里，YAML 是可
- *   解析格式，写错会直接报错，不靠猜；
- *   内容只在 cards/*.md 里，是纯 CommonMark，交给 marked 渲染成 HTML。
+ * 源目录的形状（目录即拓扑）：
  *
- * 本脚本不解析 Markdown。它只做三件事：读 YAML、把卡片正文喂给 marked、
- * 拼成 Archify 的信封。HTML 全部在构建期生成，产物里没有 md 解析器。
+ *   graph/
+ *     index.lod          这一层的流程：title / node / edge / cross
+ *     <id>.md            卡片 <id> 的内容：纯 CommonMark，由 marked 渲染
+ *     <id>/index.lod     卡片 <id> 的内容：又一张流程（同样的行式格式）
  *
- *   node build-lod-data.mjs examples/likec4 -o ../../examples/likec4.lod.json
+ * index.lod 每行一条记录，字段用 `|` 隔开，没有缩进、引号、大括号：
  *
- * 依赖 `yaml`（仓库根 devDependency）与 `vendor/marked.esm.js`（MIT，随仓库走）。
+ *   title | 一次下单请求怎么走完        （只在根文件）
+ *   hint  | 悬停亮起 · 单击卡片看内部    （只在根文件）
+ *   node  | gateway | 网关 | 所有流量从这里进来
+ *   node  | notify  | 通知
+ *   warn  | retry
+ *   edge  | gateway -> order | 路由过去
+ *   cross | gateway -> notify | 兜底重试  （只在根文件，写完整路径）
+ *
+ * 编译器是严格的行解析：关键词白名单、字段数、端点是否存在、有没有同名
+ * 卡片既带 md 又带子目录——全部直接报错并给出行号，不猜。
+ * Markdown 正文交给 vendor/marked.esm.js 渲染，这里只有一句 marked.parse()。
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { parse as parseYaml } from 'yaml';
 import { marked } from './vendor/marked.esm.js';
 
-const WMIN = 330, WMAX = 520, HFIX = 62;
+const ID_RE = /^[A-Za-z0-9_-]+$/;
+const MAX_WIDTH = 340;      // md 卡片的正文宽度上限（设计像素）
+const W0 = 252, H0 = 86;    // 引擎里的默认卡片尺寸，作估算兜底
 
 marked.setOptions({ breaks: false, gfm: true });
 
-const cjkWidth = s => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 127 ? 2 : 1), 0);
+/* ─────────── 尺寸估算（不读 DOM） ─────────── */
+const isWide = ch => ch.charCodeAt(0) > 0x2e7f;
+const textPx = (s, px) => [...String(s)].reduce((w, c) => w + (isWide(c) ? px : px * 0.56), 0);
+const clamp = (lo, hi, v) => Math.min(hi, Math.max(lo, v));
 
-/** 估算尺寸：按 md 的纯文本宽度和高度的行数，不读 DOM。 */
-function estimate(text) {
-  const lines = text.split('\n').filter(l => l.trim());
-  const longest = lines.reduce((m, l) => Math.max(m, cjkWidth(l)), 0);
-  const w = Math.min(WMAX, Math.max(WMIN, Math.round(longest * 3.4 + 52)));
-  return [w, Math.round(HFIX + lines.length * 17)];
+/** 折叠态卡面：标题 + 摘要 */
+function faceSize(title, summary) {
+  const tw = textPx(title || '', 12) + 26;
+  const sw = summary ? textPx(summary, 10.5) + 22 : 0;
+  return [clamp(150, 320, Math.round(Math.max(tw, sw, 120))), summary ? 74 : 52];
 }
 
-/** 只用于估尺寸：去掉 md 记号的粗略纯文本，不参与渲染。 */
-const plainOf = src => src
-  .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, ''))
-  .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-  .replace(/^\s*[-*+]\s+/gm, '')
-  .replace(/^\s*\|.*\|\s*$/gm, m => m.replace(/\|/g, ' '))
-  .replace(/[*_`>]/g, '')
-  .trim();
+/** Markdown 卡片展开后的整块尺寸：按正文字符数与折行粗估 */
+function mdSize(src) {
+  const plain = src
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, '')
+    .replace(/[|*_`>]/g, '')
+    .trim();
+  let widest = 0, height = 34;
+  for (const raw of plain.split('\n')) {
+    const line = raw.trim();
+    if (!line) { height += 4; continue; }
+    const px = textPx(line, 9.8);
+    widest = Math.max(widest, Math.min(px, MAX_WIDTH - 20));
+    const wraps = Math.max(1, Math.ceil(px / (MAX_WIDTH - 20)));
+    height += wraps * 15.4;
+  }
+  return [clamp(180, MAX_WIDTH, Math.round(widest + 26)), clamp(72, 400, Math.round(height + 8))];
+}
 
-function readCard(file) {
-  if (!file) return { html: '', text: '' };
-  if (!fs.existsSync(file)) throw new Error(`卡片不存在：${file}`);
-  const src = fs.readFileSync(file, 'utf8');
-  return { html: marked.parse(src), text: plainOf(src) };
+/* ─────────── index.lod 行解析 ─────────── */
+function parseLodFile(file, isRoot, errors) {
+  const layer = { title: null, hint: null, nodes: [], edges: [], cross: [] };
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  const where = (i) => `${path.relative(process.cwd(), file)}:${i + 1}`;
+
+  lines.forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const cols = line.split('|').map(s => s.trim());
+    const kw = cols[0];
+    const need = (min, max = min) => {
+      if (cols.length < min + 1 || cols.length > max + 1) {
+        errors.push(`${where(i)}: "${kw}" 需要 ${min}${max !== min ? '~' + max : ''} 个字段，收到 ${cols.length - 1} 个 — ${line}`);
+        return false;
+      }
+      return true;
+    };
+
+    if (kw === 'title') {
+      if (!need(1) || !isRoot) { if (!isRoot) errors.push(`${where(i)}: title 只能写在根 index.lod`); return; }
+      layer.title = cols[1];
+    } else if (kw === 'hint') {
+      if (!need(1) || !isRoot) { if (!isRoot) errors.push(`${where(i)}: hint 只能写在根 index.lod`); return; }
+      layer.hint = cols[1];
+    } else if (kw === 'node') {
+      if (!need(2, 3)) return;
+      const [, id, title, summary] = cols;
+      if (!ID_RE.test(id)) { errors.push(`${where(i)}: id "${id}" 只能用字母、数字、- 和 _`); return; }
+      layer.nodes.push({ id, title, ...(summary ? { summary } : {}), _line: where(i) });
+    } else if (kw === 'warn') {
+      if (!need(1)) return;
+      layer.warnIds = layer.warnIds || new Set();
+      layer.warnIds.add(cols[1]);
+    } else if (kw === 'edge') {
+      if (!need(1, 2)) return;
+      const m = /^(\S+)\s*->\s*(\S+)$/.exec(cols[1]);
+      if (!m) { errors.push(`${where(i)}: edge 的端点要写成 a -> b`); return; }
+      layer.edges.push({ from: m[1], to: m[2], ...(cols[2] ? { label: cols[2] } : {}), _line: where(i) });
+    } else if (kw === 'cross') {
+      if (!isRoot) { errors.push(`${where(i)}: cross 只能写在根 index.lod`); return; }
+      if (!need(1, 2)) return;
+      const m = /^(\S+)\s*->\s*(\S+)$/.exec(cols[1]);
+      if (!m) { errors.push(`${where(i)}: cross 的端点要写成 a -> b`); return; }
+      layer.cross.push({ from: m[1], to: m[2], ...(cols[2] ? { label: cols[2] } : {}), _line: where(i) });
+    } else {
+      errors.push(`${where(i)}: 不认识的关键词 "${kw}"（可用：title / hint / node / warn / edge / cross）`);
+    }
+  });
+
+  // 同一层内校验：id 唯一、边端点在本层、warn 指向存在的卡
+  const ids = new Set();
+  for (const n of layer.nodes) {
+    if (ids.has(n.id)) errors.push(`${n._line}: id "${n.id}" 在本层重复`);
+    ids.add(n.id);
+  }
+  for (const e of layer.edges) {
+    for (const end of [e.from, e.to]) {
+      if (!ids.has(end)) errors.push(`${e._line}: 边 ${e.from} -> ${e.to} 里的 "${end}" 不是本层的卡（本层有：${[...ids].join(', ')}）`);
+    }
+  }
+  for (const id of layer.warnIds || []) {
+    if (!ids.has(id)) errors.push(`${path.relative(process.cwd(), file)}: warn 里的 "${id}" 不在这一层`);
+  }
+  for (const n of layer.nodes) if (layer.warnIds?.has(n.id)) n.warn = true;
+  return layer;
+}
+
+/* ─────────── 把源目录编译成 IR ─────────── */
+function compileSource(srcDir) {
+  const errors = [];
+  const indexFile = path.join(srcDir, 'index.lod');
+  if (!fs.existsSync(indexFile)) throw new Error(`找不到 ${indexFile}`);
+
+  const buildLayer = (dir, isRoot) => {
+    const file = path.join(dir, 'index.lod');
+    const layer = parseLodFile(file, isRoot, errors);
+    const children = [];
+    const declared = new Set();
+
+    for (const rec of layer.nodes) {
+      declared.add(rec.id + '.md');
+      declared.add(rec.id);
+      const mdFile = path.join(dir, rec.id + '.md');
+      const subDir = path.join(dir, rec.id);
+      const flowFile = path.join(subDir, 'index.lod');
+      const hasMd = fs.existsSync(mdFile);
+      const hasFlow = fs.existsSync(flowFile);
+
+      if (hasMd && hasFlow) {
+        errors.push(`${rec._line}: "${rec.id}" 同时有 ${rec.id}.md 和 ${rec.id}/index.lod，一张卡只能是一种内容`);
+        continue;
+      }
+
+      const node = { id: rec.id, title: rec.title };
+      if (rec.summary) node.summary = rec.summary;
+      if (rec.warn) node.warn = true;
+
+      if (hasMd) {
+        const src = fs.readFileSync(mdFile, 'utf8');
+        const [w, h] = mdSize(src);
+        node.kind = 'md';
+        node.html = marked.parse(src);
+        node.w = w; node.h = h;
+      } else if (hasFlow) {
+        const [w, h] = faceSize(rec.title, rec.summary || '');
+        node.w = w; node.h = h;
+        const inner = buildLayer(subDir, false);
+        node.children = inner.children;
+        node.edges = inner.edges;
+      } else {
+        const [w, h] = faceSize(rec.title, rec.summary || '');
+        node.w = w; node.h = h;
+      }
+      children.push(node);
+    }
+
+    // 目录里多出来的文件/目录 = 没在 index.lod 声明的孤儿
+    for (const name of fs.readdirSync(dir)) {
+      if (name === 'index.lod' || name.startsWith('.')) continue;
+      if (name.endsWith('.md') && !declared.has(name)) {
+        errors.push(`${path.join(path.relative(process.cwd(), dir), name)}: 没有对应的 node 记录（是否忘了写 node | ${name.slice(0, -3)} | ...）`);
+        continue;
+      }
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) {
+        if (!declared.has(name)) {
+          errors.push(`${path.join(path.relative(process.cwd(), dir), name)}/: 没有对应的 node 记录`);
+        } else if (!fs.existsSync(path.join(full, 'index.lod'))) {
+          errors.push(`${path.join(path.relative(process.cwd(), dir), name)}/: 目录里缺 index.lod`);
+        }
+      }
+    }
+
+    return { children, edges: layer.edges.map(({ _line, ...e }) => e), title: layer.title, hint: layer.hint, cross: layer.cross };
+  };
+
+  const root = buildLayer(srcDir, true);
+  if (!root.title) errors.push(`${path.relative(process.cwd(), indexFile)}: 缺 title | ... 记录`);
+
+  // 把每个节点按路径登记，顺便查跨层边与重复路径
+  const byPath = new Map();
+  const register = (nodes, prefix) => {
+    for (const n of nodes) {
+      const p = prefix ? prefix + '/' + n.id : n.id;
+      if (byPath.has(p)) errors.push(`节点路径重复：${p}`);
+      byPath.set(p, n);
+      if (n.children) register(n.children, p);
+    }
+  };
+  register(root.children, '');
+  for (const e of root.cross) {
+    for (const end of [e.from, e.to]) {
+      if (!byPath.has(end)) errors.push(`cross: ${e.from} -> ${e.to} 里的 "${end}" 不是一条从根出发的完整路径`);
+    }
+  }
+
+  return {
+    data: {
+      schema_version: 1,
+      diagram_type: 'lod',
+      meta: {
+        title: root.title || path.basename(srcDir),
+        hint: root.hint || undefined,
+      },
+      roots: root.children,
+      edges: root.edges,
+      cross_edges: root.cross.map(({ _line, ...e }) => e),
+    },
+    errors,
+  };
 }
 
 function main(argv) {
   const args = argv.slice(2);
-  const positional = args.filter((a, i) => !a.startsWith('-') && !(args[i - 1] || '').startsWith('-'));
-  const srcDir = positional[0] || 'examples/likec4';
   const flag = name => {
     const i = args.indexOf('--' + name);
     return i >= 0 ? args[i + 1] : null;
   };
   const oIdx = args.indexOf('-o');
+  const positional = args.filter((a, i) => !a.startsWith('-') && !(args[i - 1] || '').startsWith('-'));
+  const srcDir = positional[0] || 'examples/likec4';
   const outFile = (oIdx >= 0 ? args[oIdx + 1] : null) || 'lod.json';
-  const splitDir = flag('split');
 
-  const graphFile = path.join(srcDir, 'graph.yaml');
-  if (!fs.existsSync(graphFile)) {
-    console.error(`✗ 找不到 ${graphFile}`);
-    process.exit(1);
+  const { data, errors } = compileSource(path.resolve(srcDir));
+  if (flag('quality') || flag('output') || flag('hint')) {
+    if (flag('quality')) data.meta.quality_profile = flag('quality');
+    if (flag('output')) data.meta.output = flag('output');
+    if (flag('hint')) data.meta.hint = flag('hint');
   }
-  const graph = parseYaml(fs.readFileSync(graphFile, 'utf8'));
-  const errors = [];
-  const seen = new Set();
-
-  const normalizeEdge = (e, where) => {
-    if (!e || !e.from || !e.to) throw new Error(`${where}：边缺 from/to`);
-    return { from: String(e.from), to: String(e.to), ...(e.label ? { label: String(e.label) } : {}) };
-  };
-
-  const walk = (spec, parentId) => {
-    if (!spec || typeof spec !== 'object') throw new Error('节点必须是对象');
-    const local = String(spec.id ?? '').trim();
-    if (!local) throw new Error(`${parentId || '/'}：节点缺 id`);
-    if (/[\s/]/.test(local)) throw new Error(`${local}：id 不能带空格或斜杠`);
-    const id = parentId ? parentId + '/' + local : local;
-    if (seen.has(id)) throw new Error(`${id}：id 重复`);
-    seen.add(id);
-
-    const card = readCard(spec.card ? path.resolve(srcDir, spec.card) : null);
-    const size = Array.isArray(spec.size) && spec.size.length === 2
-      ? spec.size.map(Number)
-      : estimate(card.text || spec.summary || spec.title || '');
-
-    const node = {
-      id,
-      title: spec.title || local,
-      ...(spec.summary ? { summary: String(spec.summary) } : {}),
-      ...(spec.warn ? { warn: true } : {}),
-      kind: 'md',
-      html: card.html,
-      w: size[0], h: size[1],
-      children: (spec.nodes || []).map(child => walk(child, id)),
-      edges: (spec.edges || []).map(e => normalizeEdge(e, id)),
-    };
-    return node;
-  };
-
-  const roots = (graph.nodes || []).map(n => walk(n, ''));
-  const rootEdges = (graph.edges || []).map(e => normalizeEdge(e, '/'));
-
-  // 边的两端必须在本层；跨容器要写 cross_edges，用完整路径。
-  const checkScope = (id, children, edges) => {
-    const local = new Set(children.map(c => c.id.split('/').pop()));
-    for (const e of edges) {
-      for (const end of [e.from, e.to]) {
-        if (!local.has(end)) errors.push(`${id || '/'}：边 ${e.from} -> ${e.to} 里的 ${end} 不是这一层的节点`);
-      }
-    }
-    children.forEach(c => checkScope(c.id, c.children, c.edges));
-  };
-  checkScope('', roots, rootEdges);
-
-  const allIds = new Set();
-  const collect = n => { allIds.add(n.id); n.children.forEach(collect); };
-  roots.forEach(collect);
-  const cross = (graph.cross_edges || []).map(e => normalizeEdge(e, 'cross_edges'));
-  for (const e of cross) {
-    for (const end of [e.from, e.to]) {
-      if (!allIds.has(end)) errors.push(`cross_edges：${e.from} -> ${e.to} 里的 ${end} 不在图上（要写完整路径）`);
-    }
-  }
-
   if (errors.length) {
-    console.error('✗ 校验没过：\n  ' + errors.join('\n  '));
+    console.error(`✗ 校验没过（${errors.length} 条）：\n  ` + errors.join('\n  '));
     process.exit(1);
   }
 
-  const data = {
-    schema_version: 1,
-    diagram_type: 'lod',
-    meta: {
-      title: graph.title || '未命名',
-      ...(flag('output') || graph.output ? { output: flag('output') || graph.output } : {}),
-      ...(flag('hint') || graph.hint ? { hint: flag('hint') || graph.hint } : {}),
-      ...(flag('quality') || graph.quality ? { quality_profile: flag('quality') || graph.quality } : {}),
-    },
-    roots,
-    edges: rootEdges,
-    cross_edges: cross,
-  };
-
+  // undefined 字段不落盘
+  const clean = JSON.parse(JSON.stringify(data));
   fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
-  fs.writeFileSync(outFile, JSON.stringify(data, null, 2) + '\n');
+  fs.writeFileSync(outFile, JSON.stringify(clean, null, 2) + '\n');
 
-  let count = 0;
-  const tally = n => { count++; n.children.forEach(tally); };
-  data.roots.forEach(tally);
-
-  let fileCount = 1;
-  if (splitDir) {
-    fs.rmSync(splitDir, { recursive: true, force: true });
-    fs.mkdirSync(splitDir, { recursive: true });
-    const files = {};
-    const split = (node, depth) => {
-      if (depth <= 1 && node.children.length) {
-        const name = node.id.replace(/\//g, '__') + '.json';
-        files[name] = { id: node.id, title: node.title, nodes: node.children };
-        return { ...node, children: [], file: name };
-      }
-      return { ...node, children: node.children.map(k => split(k, depth + 1)) };
-    };
-    const index = { ...data, roots: data.roots.map(r => split(r, 0)) };
-    fs.writeFileSync(path.join(splitDir, 'lod.index.json'), JSON.stringify(index, null, 2) + '\n');
-    for (const [name, sub] of Object.entries(files)) {
-      const target = path.join(splitDir, name);
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, JSON.stringify(sub, null, 2) + '\n');
+  let count = 0, mdCount = 0, flowCount = 0;
+  const tally = (ns) => {
+    for (const n of ns) {
+      count++;
+      if (n.children) { flowCount++; tally(n.children); } else if (n.html != null) mdCount++;
     }
-    fileCount = Object.keys(files).length + 1;
-  }
-
-  const kb = (Buffer.byteLength(JSON.stringify(data)) / 1024).toFixed(1);
-  console.log(`✓ ${count} 个节点 · ${fileCount} 个文件 · ${kb} KB · ${outFile}`);
+  };
+  tally(clean.roots);
+  const kb = (Buffer.byteLength(JSON.stringify(clean)) / 1024).toFixed(1);
+  console.log(`✓ ${count} 个节点（${flowCount} 个流程卡 · ${mdCount} 个 md 卡）· ${kb} KB · ${outFile}`);
 }
 
 main(process.argv);

@@ -1,0 +1,4 @@
+node | node | 元素节点
+node | group | 容器边界
+
+edge | node -> group | 装进容器

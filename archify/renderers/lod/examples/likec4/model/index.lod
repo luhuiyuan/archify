@@ -1,0 +1,6 @@
+node | elements | 元素 | 人 / 系统 / 容器 / 组件
+node | relations | 关系
+node | tags | 标签
+
+edge | elements -> relations | 连起来
+edge | elements -> tags | 打标签

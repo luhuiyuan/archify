@@ -1,0 +1,6 @@
+node | layers | 先分层
+node | cross | 再减交叉
+node | coords | 最后算坐标
+
+edge | layers -> cross | 再调顺序
+edge | cross -> coords | 定坐标

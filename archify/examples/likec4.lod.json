@@ -3,49 +3,41 @@
   "diagram_type": "lod",
   "meta": {
     "title": "LikeC4 是怎么跑起来的",
-    "output": "likec4.lod.html",
     "hint": "从上往下读一遍 · 悬停亮起 · 单击卡片看它内部怎么做",
-    "quality_profile": "showcase"
+    "quality_profile": "showcase",
+    "output": "likec4.lod.html"
   },
   "roots": [
     {
       "id": "src",
       "title": "你写的 .c4 文件",
       "summary": "几行文本，说清系统长什么样",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 159,
+      "h": 74,
       "children": [
         {
-          "id": "src/workspace",
+          "id": "workspace",
           "title": "三段结构",
           "kind": "md",
           "html": "<ul>\n<li>workspace 里两段：model 和 views</li>\n<li>model 说有哪些东西</li>\n<li>views 说想画哪张图</li>\n</ul>\n",
-          "w": 239,
-          "h": 96,
-          "children": [],
-          "edges": []
+          "w": 196,
+          "h": 88
         },
         {
-          "id": "src/element",
+          "id": "element",
           "title": "元素声明",
           "kind": "md",
           "html": "<pre><code>api = container &#39;订单服务&#39; {\n  technology &#39;Go&#39;\n}\n</code></pre>\n",
-          "w": 201,
-          "h": 92,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 88
         },
         {
-          "id": "src/relation",
+          "id": "relation",
           "title": "关系一行",
           "kind": "md",
           "html": "<ul>\n<li>一行就是一条边：api -&gt; db &#39;写订单&#39;</li>\n<li>后面那句是这句话的说明</li>\n</ul>\n",
-          "w": 252,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 194,
+          "h": 73
         }
       ],
       "edges": [
@@ -65,30 +57,24 @@
       "id": "cli",
       "title": "命令行",
       "summary": "一条命令出图或起服务",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "cli/build",
+          "id": "build",
           "title": "likec4 build",
           "kind": "md",
           "html": "<ul>\n<li>读整个工程，出静态站点</li>\n<li>CI 里跑，产出可发布的目录</li>\n</ul>\n",
-          "w": 193,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "cli/serve",
+          "id": "serve",
           "title": "likec4 serve",
           "kind": "md",
           "html": "<ul>\n<li>本地起个预览</li>\n<li>改文件就热更新</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -103,20 +89,16 @@
       "id": "mcp",
       "title": "AI 的入口",
       "summary": "模型不光给人看，也给 AI 查",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 161,
+      "h": 74,
       "children": [
         {
-          "id": "mcp/tools",
+          "id": "tools",
           "title": "几个工具方法",
           "kind": "md",
           "html": "<ul>\n<li>列出元素</li>\n<li>查某个元素的上下游</li>\n<li>按视图取一张结构</li>\n</ul>\n",
-          "w": 150,
-          "h": 96,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 88
         }
       ],
       "edges": []
@@ -125,20 +107,16 @@
       "id": "vscode",
       "title": "编辑器插件",
       "summary": "边写边看，不用切窗口",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "vscode/preview",
+          "id": "preview",
           "title": "实时预览",
           "kind": "md",
           "html": "<ul>\n<li>光标停哪就高亮哪</li>\n<li>报错直接标在那一行</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": []
@@ -147,40 +125,32 @@
       "id": "parser",
       "title": "语法解析",
       "summary": "把文本变成程序能推理的结构",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 159,
+      "h": 74,
       "children": [
         {
-          "id": "parser/tokens",
+          "id": "tokens",
           "title": "先分词",
           "kind": "md",
           "html": "<pre><code>source → tokens\n名字、字符串、括号\n都变成带位置的记号\n</code></pre>\n",
-          "w": 150,
-          "h": 92,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 88
         },
         {
-          "id": "parser/ast",
+          "id": "ast",
           "title": "再成树",
           "kind": "md",
           "html": "<ul>\n<li>语法树：谁包着谁</li>\n<li>每个节点都记着行号和列号</li>\n</ul>\n",
-          "w": 186,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "parser/recover",
+          "id": "recover",
           "title": "写错也能往下走",
           "kind": "md",
           "html": "<ul>\n<li>少个括号不整体崩</li>\n<li>猜一下，接着解析，把错攒起来</li>\n</ul>\n",
-          "w": 213,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -200,30 +170,24 @@
       "id": "lsp",
       "title": "语言服务",
       "summary": "补全、跳转、报错，都从这份模型来",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 190,
+      "h": 74,
       "children": [
         {
-          "id": "lsp/complete",
+          "id": "complete",
           "title": "补全",
           "kind": "md",
           "html": "<ul>\n<li>输入到一半列出候选</li>\n<li>只给这一层能写的东西</li>\n</ul>\n",
-          "w": 160,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "lsp/hover",
+          "id": "hover",
           "title": "悬停与跳转",
           "kind": "md",
           "html": "<ul>\n<li>悬停看一句话说明</li>\n<li>点名字跳到声明处</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -238,52 +202,42 @@
       "id": "model",
       "title": "语义模型",
       "summary": "一张「谁是谁、谁连谁」的表",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 159,
+      "h": 74,
       "children": [
         {
-          "id": "model/elements",
+          "id": "elements",
           "title": "元素",
           "summary": "人 / 系统 / 容器 / 组件",
-          "kind": "md",
-          "html": "",
-          "w": 240,
-          "h": 86,
+          "w": 150,
+          "h": 74,
           "children": [
             {
-              "id": "model/elements/kind",
+              "id": "kind",
               "title": "类型判定",
               "kind": "md",
               "html": "<pre><code>if (el.kind) return el.kind\nreturn parent.kind ?? &#39;system&#39;\n</code></pre>\n",
-              "w": 244,
-              "h": 76,
-              "children": [],
-              "edges": []
+              "w": 191,
+              "h": 73
             }
           ],
           "edges": []
         },
         {
-          "id": "model/relations",
+          "id": "relations",
           "title": "关系",
           "kind": "md",
           "html": "<ul>\n<li>A 调用 B，加一句话</li>\n<li>关系也有 id，能被别人引用</li>\n</ul>\n",
-          "w": 193,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "model/tags",
+          "id": "tags",
           "title": "标签",
           "kind": "md",
           "html": "<ul>\n<li>打个 #legacy 之类的标</li>\n<li>后面按标签挑子集画图</li>\n</ul>\n",
-          "w": 167,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -303,30 +257,24 @@
       "id": "check",
       "title": "校验器",
       "summary": "画之前先把明显错的挑出来",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "check/dup",
+          "id": "dup",
           "title": "重名",
           "kind": "md",
           "html": "<ul>\n<li>同一个作用域里两个同名元素</li>\n<li>直接报错，位置指到那一行</li>\n</ul>\n",
-          "w": 200,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "check/dangling",
+          "id": "dangling",
           "title": "悬空引用",
           "kind": "md",
           "html": "<ul>\n<li>关系指向一个不存在的名字</li>\n<li>或者视图里点名了一个没定义的</li>\n</ul>\n",
-          "w": 213,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -341,40 +289,32 @@
       "id": "views",
       "title": "视图",
       "summary": "模型的一个切片，不是另一份模型",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 180,
+      "h": 74,
       "children": [
         {
-          "id": "views/slice",
+          "id": "slice",
           "title": "切片",
           "kind": "md",
           "html": "<ul>\n<li>从一个元素出发，往外走几层</li>\n<li>走出来的就是这张图</li>\n</ul>\n",
-          "w": 200,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "views/include",
+          "id": "include",
           "title": "包含规则",
           "kind": "md",
           "html": "<ul>\n<li>include 某些元素或标签</li>\n<li>exclude 掉噪音</li>\n</ul>\n",
-          "w": 173,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "views/seq",
+          "id": "seq",
           "title": "时序视图",
           "kind": "md",
           "html": "<ul>\n<li>另一套画法：横轴是参与者</li>\n<li>纵轴是时间</li>\n</ul>\n",
-          "w": 186,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -394,30 +334,24 @@
       "id": "styles",
       "title": "样式",
       "summary": "配色、字号、密度，都是数据不是代码",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 201,
+      "h": 74,
       "children": [
         {
-          "id": "styles/palette",
+          "id": "palette",
           "title": "配色",
           "kind": "md",
           "html": "<ul>\n<li>一种颜色代表一类元素</li>\n<li>同一类在哪张图里都同色</li>\n</ul>\n",
-          "w": 173,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "styles/type",
+          "id": "type",
           "title": "字号",
           "kind": "md",
           "html": "<ul>\n<li>标题、说明、技术栈三级</li>\n<li>密度决定留白多少</li>\n</ul>\n",
-          "w": 173,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -432,40 +366,32 @@
       "id": "layout",
       "title": "布局",
       "summary": "决定每个框放哪、线怎么绕",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "layout/layers",
+          "id": "layers",
           "title": "先分层",
           "kind": "md",
           "html": "<ul>\n<li>谁依赖谁就排第几层</li>\n<li>同一层横着并排</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "layout/cross",
+          "id": "cross",
           "title": "再减交叉",
           "kind": "md",
           "html": "<ul>\n<li>同一层里换个顺序</li>\n<li>交叉少的那种排法留下</li>\n</ul>\n",
-          "w": 160,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "layout/coords",
+          "id": "coords",
           "title": "最后算坐标",
           "kind": "md",
           "html": "<ul>\n<li>每个框的中心点</li>\n<li>每条边从哪出、从哪进</li>\n</ul>\n",
-          "w": 160,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -485,30 +411,24 @@
       "id": "diagram",
       "title": "画框",
       "summary": "每个元素变成一个矩形",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "diagram/node",
+          "id": "node",
           "title": "元素节点",
           "kind": "md",
           "html": "<ul>\n<li>标题、说明、技术栈</li>\n<li>有孩子的画成带边框的容器</li>\n</ul>\n",
-          "w": 186,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "diagram/group",
+          "id": "group",
           "title": "容器边界",
           "kind": "md",
           "html": "<ul>\n<li>孩子排在父的框里</li>\n<li>父的框跟着孩子长大</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -523,30 +443,24 @@
       "id": "router",
       "title": "画线",
       "summary": "线要绕开卡片，不能从字上压过去",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 180,
+      "h": 74,
       "children": [
         {
-          "id": "router/bezier",
+          "id": "bezier",
           "title": "相邻层之间",
           "kind": "md",
           "html": "<ul>\n<li>一条平滑的三次曲线</li>\n<li>两端都贴着卡片边</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "router/lane",
+          "id": "lane",
           "title": "跳层怎么走",
           "kind": "md",
           "html": "<ul>\n<li>走右侧的通道</li>\n<li>绕过去再拐回来，不切中间那排</li>\n</ul>\n",
-          "w": 213,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -561,30 +475,24 @@
       "id": "interact",
       "title": "交互",
       "summary": "能点、能拖、能放大",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "interact/zoom",
+          "id": "zoom",
           "title": "缩放平移",
           "kind": "md",
           "html": "<ul>\n<li>滚轮缩，按住拖</li>\n<li>文字始终按屏幕像素画，缩了也不糊</li>\n</ul>\n",
-          "w": 239,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 183,
+          "h": 73
         },
         {
-          "id": "interact/drill",
+          "id": "drill",
           "title": "下钻",
           "kind": "md",
           "html": "<ul>\n<li>卡片放大到一定程度摊开内部</li>\n<li>还是在同一张画布上</li>\n</ul>\n",
-          "w": 200,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -599,30 +507,24 @@
       "id": "export",
       "title": "导出图片",
       "summary": "png / svg，拿去贴文档",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "export/png",
+          "id": "png",
           "title": "png",
           "kind": "md",
           "html": "<ul>\n<li>定死尺寸</li>\n<li>方便贴到聊天窗口</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         },
         {
-          "id": "export/svg",
+          "id": "svg",
           "title": "svg",
           "kind": "md",
           "html": "<ul>\n<li>矢量，放大不糊</li>\n<li>能再改颜色</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": [
@@ -637,20 +539,16 @@
       "id": "site",
       "title": "静态站点",
       "summary": "一整套图 + 侧边导航",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "site/nav",
+          "id": "nav",
           "title": "导航",
           "kind": "md",
           "html": "<ul>\n<li>图与图之间跳</li>\n<li>面包屑回到上一层</li>\n</ul>\n",
-          "w": 150,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": []
@@ -659,20 +557,16 @@
       "id": "preview",
       "title": "编辑器内嵌",
       "summary": "不离开代码就看到图",
-      "kind": "md",
-      "html": "",
-      "w": 240,
-      "h": 86,
+      "w": 150,
+      "h": 74,
       "children": [
         {
-          "id": "preview/inline",
+          "id": "inline",
           "title": "嵌一块画布",
           "kind": "md",
           "html": "<ul>\n<li>就是一个 iframe / webview</li>\n<li>跟网站里那套是同一份代码</li>\n</ul>\n",
-          "w": 193,
-          "h": 76,
-          "children": [],
-          "edges": []
+          "w": 180,
+          "h": 73
         }
       ],
       "edges": []

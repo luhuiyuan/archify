@@ -1,0 +1,4 @@
+node | build | likec4 build
+node | serve | likec4 serve
+
+edge | build -> serve | 同一套内核
