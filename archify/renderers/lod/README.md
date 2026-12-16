@@ -109,7 +109,8 @@ namespaced per instance, and styles are scoped under `.lodc-host`.
     {
       "id": "parser",
       "title": "Parsing",
-      "kind": "text",            // text | code | metrics
+      "kind": "md", "html": "<ul>…</ul>",   // 构建期 marked 渲染好的卡片正文
+      // 兼容旧数据：kind 还可以是 text / code / metrics
       "summary": "one line under the title",
       "w": 240, "h": 86,         // optional; estimated from content otherwise
       "lines": ["…", "…"],       // kind: text
@@ -135,65 +136,61 @@ Rules the renderer relies on:
   and fetches the payload only when you first click it. This is what keeps a
   500-node system from being one giant JSON.
 
-## Authoring source: a Markdown tree
+## Authoring source: YAML for structure, Markdown for content
 
-`build-lod-data.mjs` compiles a plain Markdown directory tree into the document
-above. One directory = one node, one file = one concept card:
+Nothing in this pipeline parses Markdown to recover structure. Topology is a
+machine-readable file; prose is Markdown and is rendered by `marked`.
 
 ```
-doc/
-├── _index.md              title + root order + root edges + cross edges
-├── parser/
-│   ├── _index.md          "# Parsing" / "> summary" / "## 边" / "## 尺寸"
-│   ├── tokens.md          leaf concept card
-│   └── ast.md
-└── ...
+examples/likec4/
+├── graph.yaml     结构：谁是谁的子节点、顺序、边、跨层边、尺寸
+└── cards/*.md     内容：纯 CommonMark，一个概念一张卡
 ```
 
-It is deliberately standard Markdown, no front-matter and no custom syntax, so an
-LLM can generate or edit one small file at a time:
-
-```md
-# Parsing
-
-> Turn text into something a program can reason about.
-
-## 边
-- parser -> model : AST
-- parser -> lsp : AST reused by the language server
-
-## 尺寸
-| 名字 | 宽 | 高 |
-| --- | --- | --- |
-| tokens | 150 | 92 |
+```yaml
+# graph.yaml
+version: 1
+title: 一次下单请求怎么走完
+hint: 悬停亮起 · 单击卡片看它内部怎么做
+output: order.lod.html        # deliver 用它推可移植路径
+quality: showcase             # standard | showcase
+nodes:
+  - id: gateway
+    title: 网关
+    summary: 所有流量从这里进来
+    size: [330, 120]          # 可选；省略按正文估
+    card: cards/gateway.md    # 可选；省略则是纯容器
+    nodes:                    # 子节点，列表顺序就是显示顺序
+      - id: limit
+        title: 限流
+        card: cards/limit.md
+      - id: auth
+        title: 验签
+        card: cards/auth.md
+    edges:                    # 本层边：只写本层的 id
+      - { from: limit, to: auth, label: 通过才验签 }
+edges:                        # 根层边
+  - { from: gateway, to: order, label: 路由过去 }
+cross_edges:                  # 跨容器：写完整路径
+  - { from: gateway, to: notify, label: 兜底重试 }
 ```
-
-- `# Heading` → card title, `> quote` → summary (`⚠` prefix marks a warning card).
-- A list body → `kind: "text"`, a fenced block → `kind: "code"`, a table → `kind: "metrics"`.
-- `## 顺序` orders children, `## 边` holds this layer's edges, `## 尺寸` pins sizes,
-  `## 跨层边` (root only) holds long edges across containers.
 
 ```sh
-node build-lod-data.mjs doc -o lod.json
-node build-lod-data.mjs doc -o build/lod.json --split build/system   # one file per level
-node build-lod-data.mjs doc -o lod.json --output lod.html --hint "单击卡片看内部" --quality showcase
+node build-lod-data.mjs examples/likec4 -o ../../examples/likec4.lod.json
+node build-lod-data.mjs examples/likec4 -o build/lod.json --split build/system
 ```
 
-Two shapes, one rule — **a node with children is a directory with `_index.md`,
-a pure concept card is a single `.md` file**:
+`cards/*.md` 里就是 Markdown 本身：列表、代码块、表格、加粗、行内代码都由
+`vendor/marked.esm.js`（MIT）在构建期渲染成 HTML 存进 IR，运行时没有解析器，
+产物离线可用。
 
-```
-parser/_index.md      -> a container: title, ## 顺序, ## 边
-parser/tokens.md      -> a leaf card: title, summary, and a list / code block / table
-```
+Rules the compiler enforces (it fails loudly instead of guessing):
 
-`--output` / `--hint` / `--quality` fill `meta.output` / `meta.hint` /
-`meta.quality_profile`; `meta.output` is what `archify deliver` uses to derive a
-portable POSIX-relative path.
-
-`examples/likec4-doc/` is the full 53-node example (inside this folder);
-`../../examples/likec4.lod.json` is its compiled output, which is what the
-renderer consumes.
+- `id` 不能带空格或斜杠；同一层内 id 唯一。
+- `edges[].from/to` 必须是**本层**的兄弟；跨容器写 `cross_edges`，用完整路径
+  （`gateway/limit`），拼错就报错。
+- `card` 指向的文件必须存在。
+- 根 `_index.md`、`## 顺序`、`## 边` 那些约定已经删除——结构只有 YAML 一个来源。
 
 ## How far the Archify plumbing reaches
 

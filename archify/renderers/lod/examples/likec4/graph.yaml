@@ -1,0 +1,477 @@
+version: 1
+title: LikeC4 是怎么跑起来的
+output: likec4.lod.html
+hint: 从上往下读一遍 · 悬停亮起 · 单击卡片看它内部怎么做
+quality: showcase
+nodes:
+  - id: src
+    title: 你写的 .c4 文件
+    summary: 几行文本，说清系统长什么样
+    size:
+      - 240
+      - 86
+    edges:
+      - from: workspace
+        to: element
+        label: 里面声明
+      - from: element
+        to: relation
+        label: 连起来
+    nodes:
+      - id: workspace
+        title: 三段结构
+        card: cards/src__workspace.md
+        size:
+          - 239
+          - 96
+      - id: element
+        title: 元素声明
+        card: cards/src__element.md
+        size:
+          - 201
+          - 92
+      - id: relation
+        title: 关系一行
+        card: cards/src__relation.md
+        size:
+          - 252
+          - 76
+  - id: cli
+    title: 命令行
+    summary: 一条命令出图或起服务
+    size:
+      - 240
+      - 86
+    edges:
+      - from: build
+        to: serve
+        label: 同一套内核
+    nodes:
+      - id: build
+        title: likec4 build
+        card: cards/cli__build.md
+        size:
+          - 193
+          - 76
+      - id: serve
+        title: likec4 serve
+        card: cards/cli__serve.md
+        size:
+          - 150
+          - 76
+  - id: mcp
+    title: AI 的入口
+    summary: 模型不光给人看，也给 AI 查
+    size:
+      - 240
+      - 86
+    nodes:
+      - id: tools
+        title: 几个工具方法
+        card: cards/mcp__tools.md
+        size:
+          - 150
+          - 96
+  - id: vscode
+    title: 编辑器插件
+    summary: 边写边看，不用切窗口
+    size:
+      - 240
+      - 86
+    nodes:
+      - id: preview
+        title: 实时预览
+        card: cards/vscode__preview.md
+        size:
+          - 150
+          - 76
+  - id: parser
+    title: 语法解析
+    summary: 把文本变成程序能推理的结构
+    size:
+      - 240
+      - 86
+    edges:
+      - from: tokens
+        to: ast
+        label: 拼成树
+      - from: ast
+        to: recover
+        label: 出错时兜住
+    nodes:
+      - id: tokens
+        title: 先分词
+        card: cards/parser__tokens.md
+        size:
+          - 150
+          - 92
+      - id: ast
+        title: 再成树
+        card: cards/parser__ast.md
+        size:
+          - 186
+          - 76
+      - id: recover
+        title: 写错也能往下走
+        card: cards/parser__recover.md
+        size:
+          - 213
+          - 76
+  - id: lsp
+    title: 语言服务
+    summary: 补全、跳转、报错，都从这份模型来
+    size:
+      - 240
+      - 86
+    edges:
+      - from: complete
+        to: hover
+        label: 共用一份上下文
+    nodes:
+      - id: complete
+        title: 补全
+        card: cards/lsp__complete.md
+        size:
+          - 160
+          - 76
+      - id: hover
+        title: 悬停与跳转
+        card: cards/lsp__hover.md
+        size:
+          - 150
+          - 76
+  - id: model
+    title: 语义模型
+    summary: 一张「谁是谁、谁连谁」的表
+    size:
+      - 240
+      - 86
+    edges:
+      - from: elements
+        to: relations
+        label: 连起来
+      - from: elements
+        to: tags
+        label: 打标签
+    nodes:
+      - id: elements
+        title: 元素
+        summary: 人 / 系统 / 容器 / 组件
+        size:
+          - 240
+          - 86
+        nodes:
+          - id: kind
+            title: 类型判定
+            card: cards/model__elements__kind.md
+            size:
+              - 244
+              - 76
+      - id: relations
+        title: 关系
+        card: cards/model__relations.md
+        size:
+          - 193
+          - 76
+      - id: tags
+        title: 标签
+        card: cards/model__tags.md
+        size:
+          - 167
+          - 76
+  - id: check
+    title: 校验器
+    summary: 画之前先把明显错的挑出来
+    size:
+      - 240
+      - 86
+    edges:
+      - from: dup
+        to: dangling
+        label: 都过了才算干净
+    nodes:
+      - id: dup
+        title: 重名
+        card: cards/check__dup.md
+        size:
+          - 200
+          - 76
+      - id: dangling
+        title: 悬空引用
+        card: cards/check__dangling.md
+        size:
+          - 213
+          - 76
+  - id: views
+    title: 视图
+    summary: 模型的一个切片，不是另一份模型
+    size:
+      - 240
+      - 86
+    edges:
+      - from: slice
+        to: include
+        label: 按规则挑
+      - from: include
+        to: seq
+        label: 也能出时序
+    nodes:
+      - id: slice
+        title: 切片
+        card: cards/views__slice.md
+        size:
+          - 200
+          - 76
+      - id: include
+        title: 包含规则
+        card: cards/views__include.md
+        size:
+          - 173
+          - 76
+      - id: seq
+        title: 时序视图
+        card: cards/views__seq.md
+        size:
+          - 186
+          - 76
+  - id: styles
+    title: 样式
+    summary: 配色、字号、密度，都是数据不是代码
+    size:
+      - 240
+      - 86
+    edges:
+      - from: palette
+        to: type
+        label: 一起决定观感
+    nodes:
+      - id: palette
+        title: 配色
+        card: cards/styles__palette.md
+        size:
+          - 173
+          - 76
+      - id: type
+        title: 字号
+        card: cards/styles__type.md
+        size:
+          - 173
+          - 76
+  - id: layout
+    title: 布局
+    summary: 决定每个框放哪、线怎么绕
+    size:
+      - 240
+      - 86
+    edges:
+      - from: layers
+        to: cross
+        label: 再调顺序
+      - from: cross
+        to: coords
+        label: 定坐标
+    nodes:
+      - id: layers
+        title: 先分层
+        card: cards/layout__layers.md
+        size:
+          - 150
+          - 76
+      - id: cross
+        title: 再减交叉
+        card: cards/layout__cross.md
+        size:
+          - 160
+          - 76
+      - id: coords
+        title: 最后算坐标
+        card: cards/layout__coords.md
+        size:
+          - 160
+          - 76
+  - id: diagram
+    title: 画框
+    summary: 每个元素变成一个矩形
+    size:
+      - 240
+      - 86
+    edges:
+      - from: node
+        to: group
+        label: 装进容器
+    nodes:
+      - id: node
+        title: 元素节点
+        card: cards/diagram__node.md
+        size:
+          - 186
+          - 76
+      - id: group
+        title: 容器边界
+        card: cards/diagram__group.md
+        size:
+          - 150
+          - 76
+  - id: router
+    title: 画线
+    summary: 线要绕开卡片，不能从字上压过去
+    size:
+      - 240
+      - 86
+    edges:
+      - from: bezier
+        to: lane
+        label: 跳层走通道
+    nodes:
+      - id: bezier
+        title: 相邻层之间
+        card: cards/router__bezier.md
+        size:
+          - 150
+          - 76
+      - id: lane
+        title: 跳层怎么走
+        card: cards/router__lane.md
+        size:
+          - 213
+          - 76
+  - id: interact
+    title: 交互
+    summary: 能点、能拖、能放大
+    size:
+      - 240
+      - 86
+    edges:
+      - from: zoom
+        to: drill
+        label: 放大了再下钻
+    nodes:
+      - id: zoom
+        title: 缩放平移
+        card: cards/interact__zoom.md
+        size:
+          - 239
+          - 76
+      - id: drill
+        title: 下钻
+        card: cards/interact__drill.md
+        size:
+          - 200
+          - 76
+  - id: export
+    title: 导出图片
+    summary: png / svg，拿去贴文档
+    size:
+      - 240
+      - 86
+    edges:
+      - from: png
+        to: svg
+        label: 同一份图两种格式
+    nodes:
+      - id: png
+        title: png
+        card: cards/export__png.md
+        size:
+          - 150
+          - 76
+      - id: svg
+        title: svg
+        card: cards/export__svg.md
+        size:
+          - 150
+          - 76
+  - id: site
+    title: 静态站点
+    summary: 一整套图 + 侧边导航
+    size:
+      - 240
+      - 86
+    nodes:
+      - id: nav
+        title: 导航
+        card: cards/site__nav.md
+        size:
+          - 150
+          - 76
+  - id: preview
+    title: 编辑器内嵌
+    summary: 不离开代码就看到图
+    size:
+      - 240
+      - 86
+    nodes:
+      - id: inline
+        title: 嵌一块画布
+        card: cards/preview__inline.md
+        size:
+          - 193
+          - 76
+edges:
+  - from: src
+    to: parser
+    label: 文本
+  - from: cli
+    to: parser
+    label: 读工程
+  - from: vscode
+    to: lsp
+    label: 请求
+  - from: parser
+    to: lsp
+    label: 语法树直接喂过去
+  - from: parser
+    to: model
+    label: 语法树
+  - from: mcp
+    to: model
+    label: 直接查
+  - from: model
+    to: check
+    label: 过一遍
+  - from: model
+    to: views
+    label: 切片
+  - from: views
+    to: styles
+    label: 决定观感
+  - from: check
+    to: layout
+    label: 错的就别画
+  - from: views
+    to: layout
+    label: 要画哪块
+  - from: styles
+    to: layout
+    label: 尺寸与配色
+  - from: layout
+    to: diagram
+    label: 每个框的坐标
+  - from: layout
+    to: router
+    label: 每条线的两端
+  - from: layout
+    to: interact
+    label: 位置与缩放
+  - from: diagram
+    to: export
+    label: 导一张
+  - from: diagram
+    to: site
+    label: 一整套图
+  - from: router
+    to: site
+    label: 线也算进去
+  - from: interact
+    to: preview
+    label: 嵌进编辑器
+  - from: cli
+    to: export
+    label: 一条命令出图
+  - from: vscode
+    to: preview
+    label: 在编辑器里看
+cross_edges:
+  - from: model
+    to: mcp
+    label: 工具直接读模型

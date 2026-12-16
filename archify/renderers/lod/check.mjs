@@ -76,14 +76,26 @@ export function checkCanvasHtml(html, { file = '<memory>', artifact } = {}) {
   check('canvas_unique_ids', duplicates.length === 0,
     duplicates.length ? [`duplicate node ids: ${[...new Set(duplicates)].join(', ')}`] : []);
 
-  // Node ids are scoped to their parent container, so an edge endpoint only has
-  // to exist somewhere in the tree.
-  const known = new Set(ids);
-  const edges = [...collectEdges(roots), ...(data?.cross_edges || []).map(e => ({ ...e, scope: '/' }))];
-  const dangling = edges.filter(e => !known.has(e.from) || !known.has(e.to));
-  check('canvas_edge_endpoints', dangling.length === 0,
-    dangling.map(e => `${e.scope}: ${e.from} -> ${e.to} names a missing node`));
+  // 每一层都是一个独立坐标系：边只在本层的兄弟之间连，跨容器要写 cross_edges。
+  const dangling = [];
+  const checkLevel = (scope, children, edges) => {
+    const local = new Set(children.map(child => child.id.split('/').pop()));
+    for (const edge of edges || []) {
+      for (const end of [edge.from, edge.to]) {
+        if (!local.has(end)) dangling.push(`${scope || '/'}: ${edge.from} -> ${edge.to} names a missing node`);
+      }
+    }
+    children.forEach(child => checkLevel(child.id, child.children || [], child.edges || []));
+  };
+  checkLevel('/', roots, data?.edges || []);
+  for (const edge of data?.cross_edges || []) {
+    for (const end of [edge.from, edge.to]) {
+      if (!ids.includes(end)) dangling.push(`cross_edges: ${edge.from} -> ${edge.to} names a missing node`);
+    }
+  }
+  check('canvas_edge_endpoints', dangling.length === 0, dangling);
 
+  const edgeCount = collectEdges(roots).length + (data?.edges?.length || 0) + (data?.cross_edges?.length || 0);
   check('canvas_engine', /function createLodCanvas\(/.test(html),
     ['the canvas engine must be inlined into the page']);
 
@@ -107,7 +119,7 @@ export function checkCanvasHtml(html, { file = '<memory>', artifact } = {}) {
       status: errors ? 'fail' : 'pass',
       summary: { errors, warnings: 0 },
       issues: diagnostics,
-      metrics: { nodes: ids.length, edges: edges.length, roots: roots.length },
+      metrics: { nodes: ids.length, edges: edgeCount, roots: roots.length },
     },
   };
 }

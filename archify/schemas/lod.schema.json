@@ -130,9 +130,14 @@
           "enum": [
             "text",
             "code",
-            "metrics"
+            "metrics",
+            "md"
           ],
           "description": "How a leaf card renders its body. Containers ignore it."
+        },
+        "html": {
+          "type": "string",
+          "description": "Card body rendered to HTML at build time (kind: md)."
         },
         "warn": {
           "type": "boolean",

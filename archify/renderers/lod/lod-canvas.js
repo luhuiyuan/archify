@@ -204,6 +204,7 @@ function nodeOf(spec, lv, parent){
     _lv: lv, _k: Math.pow(K, lv), _d: 0, _open: false, _p: parent || null,
     _file: spec.file || null,
   };
+  if (spec.html) { n.kind = 'md'; n.html = spec.html; }
   if (spec.kind === 'code')    n.code  = spec.body || '';
   if (spec.kind === 'text')    n.lines = spec.lines || (spec.body ? String(spec.body).split('\n') : []);
   if (spec.kind === 'metrics') n.rows  = spec.rows || [];
@@ -220,6 +221,8 @@ function leafDOM(n){
   const d = document.createElement('div');
   d.className = 'lf' + (n.warn ? ' warn' : '');
   let h = `<div class="lt">${n.t}</div>`;
+  // md：正文是构建期用 marked 渲染好的 HTML，运行时不再解析 Markdown。
+  if (n.kind === 'md') h += `<div class="md">${n.html || ''}</div>`;
   if (n.kind === 'code') h += `<pre>${String(n.code || '').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`;
   if (n.kind === 'text') h += `<div class="tx">${(n.lines||[]).join('<br>')}</div>`;
   if (n.kind === 'metrics') h += (n.rows||[]).map(([k,v])=>
@@ -278,6 +281,7 @@ function hydrate(n, spec){
   n.t = spec.title || n.t;
   if (spec.summary !== undefined) n.s = spec.summary;
   n.warn = spec.warn;
+  if (spec.html) { n.kind = 'md'; n.html = spec.html; }
   if (spec.kind === 'code')    n.code  = spec.body || '';
   if (spec.kind === 'text')    n.lines = spec.lines || [];
   if (spec.kind === 'metrics') n.rows  = spec.rows || [];
