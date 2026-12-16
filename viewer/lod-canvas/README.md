@@ -1,0 +1,152 @@
+# LOD Canvas
+
+A framework-free canvas that shows a whole system on **one** surface and lets you
+zoom into any box **in place**: the box unfolds into its own diagram, at the same
+spot, without the camera jumping to a new view. Depth is unbounded and each level
+holds whatever it needs — prose, code, metrics, or another graph.
+
+Most graph tools model "drill down" as navigation: clicking a node swaps the
+diagram for another diagram, re-layouts, and resets the camera. LOD Canvas keeps
+one coordinate space and one camera. A level-`n` node simply renders at
+`K^n` world size, so "zooming in far enough" *is* the drill-down.
+
+```js
+import { createLodCanvas } from './lod-canvas.js';
+
+const view = createLodCanvas(document.querySelector('#host'), { data });
+view.fit();
+```
+
+`demo.html` is the runnable reference (`python3 -m http.server` in this folder,
+then open `/demo.html`).
+
+## Why it works this way
+
+| Decision | Reason |
+| --- | --- |
+| One canvas, one camera | Expanding must not lose your place. Pressing a card grows it where it stands; `cam` is untouched (asserted in the demo hook below). |
+| `K = 0.68` per level | A child level is laid out in the parent's local coordinates scaled by `K`, so the same layout code runs at every depth and a container's box grows to fit its own children. |
+| Every level is the same layered DAG | Top-to-bottom layering, rows centred, same router. Content can be heterogeneous because a level is just nodes + labelled edges, not a fixed schema. |
+| Expand on click, not on zoom | Auto-expanding on zoom fights the user; clicking keeps "look around" and "go deeper" separate. Shrinking does not collapse what you opened. |
+| Text is drawn at screen-pixel size | Label font size is divided by the current world scale, so labels stay readable at any zoom instead of becoming billboards. |
+
+## API
+
+```js
+const view = createLodCanvas(host, options);
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `data` | — | The LOD document (see below). Omit to load it from `dataBase`. |
+| `dataBase` | `''` | URL prefix for split files, e.g. `'system/'` with an `lod.index.json` index. Falls back to `data` when the fetch fails. |
+| `indexFile` | `'lod.index.json'` | Index file name inside `dataBase`. |
+| `baseURL` | `document.baseURI` | Base for resolving `dataBase` and per-node `file`. |
+| `chrome` | `true` | Draw the built-in overlay: title bar, depth ruler, scale readout, "fit" and "play" buttons. `false` leaves a bare canvas. |
+| `title` / `hint` | from data | Overlay copy. |
+| `onActivate` | — | `({ id, title, open }) => void`, fired when a card is clicked. |
+
+| Member | Meaning |
+| --- | --- |
+| `setData(doc)` | Replace the document and re-fit. |
+| `fit(ms?)` | Frame the whole world; `ms` animates. |
+| `open(id, open = true)` | Expand/collapse a node by id (only nodes that have children can expand). |
+| `collapseAll()` | Close every level that is open. |
+| `find(id)` / `screenOf(id)` | Look up a node, or get its host-relative box (`x, y, width, height, open, depth`) for tooltips and overlays. |
+| `play()` / `stop()` | Step through the root layer, lighting one card at a time. |
+| `camera` / `scale` | Current camera `{x, y, s}`. |
+| `resize()` | Re-measure after the host changes size. |
+| `destroy()` | Remove DOM, listeners and the animation loop. |
+
+Multiple instances on one page are supported: every DOM id and marker is
+namespaced per instance, and styles are scoped under `.lodc-host`.
+
+## Document format
+
+```jsonc
+{
+  "schema": "lod-canvas/1",
+  "title": "How LikeC4 runs",
+  "roots": [
+    {
+      "id": "parser",
+      "title": "Parsing",
+      "kind": "text",            // text | code | metrics
+      "summary": "one line under the title",
+      "w": 240, "h": 86,         // optional; estimated from content otherwise
+      "lines": ["…", "…"],       // kind: text
+      "body": "…", "lang": "ts", // kind: code
+      "rows": [["latency", 42]], // kind: metrics
+      "children": [ /* same shape, any depth */ ],
+      "file": "parser.json",     // optional: children live in this file, loaded on first expand
+      "edges": [{ "from": "parser", "to": "model", "label": "AST" }]
+    }
+  ],
+  "edges": [ /* root-layer edges; duplicated here so the router sees them all */ ],
+  "crossEdges": [ /* edges that skip layers, drawn on top in cyan */ ]
+}
+```
+
+Rules the renderer relies on:
+
+- `edges[].from` / `to` are ids **inside the same container**; the layout of a
+  level never needs to know about the level above.
+- Keeping an edge list at the document root is what lets the router compute
+  lanes for the root layer; per-node `edges` are merged into it.
+- `file` turns a node into a lazy container: the canvas renders the summary card
+  and fetches the payload only when you first click it. This is what keeps a
+  500-node system from being one giant JSON.
+
+## Authoring source: a Markdown tree
+
+`build-lod-data.mjs` compiles a plain Markdown directory tree into the document
+above. One directory = one node, one file = one concept card:
+
+```
+doc/
+├── _index.md              title + root order + root edges + cross edges
+├── parser/
+│   ├── _index.md          "# Parsing" / "> summary" / "## 边" / "## 尺寸"
+│   ├── tokens.md          leaf concept card
+│   └── ast.md
+└── ...
+```
+
+It is deliberately standard Markdown, no front-matter and no custom syntax, so an
+LLM can generate or edit one small file at a time:
+
+```md
+# Parsing
+
+> Turn text into something a program can reason about.
+
+## 边
+- parser -> model : AST
+- parser -> lsp : AST reused by the language server
+
+## 尺寸
+| 名字 | 宽 | 高 |
+| --- | --- | --- |
+| tokens | 150 | 92 |
+```
+
+- `# Heading` → card title, `> quote` → summary (`⚠` prefix marks a warning card).
+- A list body → `kind: "text"`, a fenced block → `kind: "code"`, a table → `kind: "metrics"`.
+- `## 顺序` orders children, `## 边` holds this layer's edges, `## 尺寸` pins sizes,
+  `## 跨层边` (root only) holds long edges across containers.
+
+```sh
+node build-lod-data.mjs doc -o lod.json
+node build-lod-data.mjs doc -o build/lod.json --split build/system   # one file per level
+```
+
+`examples/likec4-doc/` is the full 53-node example; `examples/likec4.lod.json` is
+its compiled output.
+
+## Limits
+
+- Text is rendered as plain lines; inline Markdown is not interpreted.
+- Layout is a layered DAG — cycles between siblings will not layer sensibly.
+- Cross-layer edges are routed on a fixed outer channel; with many of them the
+  bundles can crowd.
+- No keyboard navigation or accessibility tree yet.

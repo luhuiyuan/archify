@@ -1,0 +1,1023 @@
+{
+  "schema": "lod-canvas/1",
+  "title": "LikeC4 是怎么跑起来的",
+  "roots": [
+    {
+      "id": "src",
+      "title": "你写的 .c4 文件",
+      "kind": "text",
+      "summary": "几行文本，说清系统长什么样",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "src/workspace",
+          "title": "三段结构",
+          "kind": "text",
+          "w": 239,
+          "h": 96,
+          "lines": [
+            "workspace 里两段：model 和 views",
+            "model 说有哪些东西",
+            "views 说想画哪张图"
+          ],
+          "edges": [
+            {
+              "from": "src/workspace",
+              "to": "src/element",
+              "label": "里面声明"
+            }
+          ]
+        },
+        {
+          "id": "src/element",
+          "title": "元素声明",
+          "kind": "code",
+          "w": 200,
+          "h": 92,
+          "body": "api = container '订单服务' {\n  technology 'Go'\n}",
+          "edges": [
+            {
+              "from": "src/element",
+              "to": "src/relation",
+              "label": "连起来"
+            }
+          ]
+        },
+        {
+          "id": "src/relation",
+          "title": "关系一行",
+          "kind": "text",
+          "w": 252,
+          "h": 76,
+          "lines": [
+            "一行就是一条边：api -> db '写订单'",
+            "后面那句是这句话的说明"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "src",
+          "to": "parser",
+          "label": "文本"
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "title": "命令行",
+      "kind": "text",
+      "summary": "一条命令出图或起服务",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "cli/build",
+          "title": "likec4 build",
+          "kind": "text",
+          "w": 193,
+          "h": 76,
+          "lines": [
+            "读整个工程，出静态站点",
+            "CI 里跑，产出可发布的目录"
+          ],
+          "edges": [
+            {
+              "from": "cli/build",
+              "to": "cli/serve",
+              "label": "同一套内核"
+            }
+          ]
+        },
+        {
+          "id": "cli/serve",
+          "title": "likec4 serve",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "本地起个预览",
+            "改文件就热更新"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "cli",
+          "to": "parser",
+          "label": "读工程"
+        },
+        {
+          "from": "cli",
+          "to": "export",
+          "label": "一条命令出图"
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "title": "AI 的入口",
+      "kind": "text",
+      "summary": "模型不光给人看，也给 AI 查",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "mcp/tools",
+          "title": "几个工具方法",
+          "kind": "text",
+          "w": 150,
+          "h": 96,
+          "lines": [
+            "列出元素",
+            "查某个元素的上下游",
+            "按视图取一张结构"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "mcp",
+          "to": "model",
+          "label": "直接查"
+        }
+      ]
+    },
+    {
+      "id": "vscode",
+      "title": "编辑器插件",
+      "kind": "text",
+      "summary": "边写边看，不用切窗口",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "vscode/preview",
+          "title": "实时预览",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "光标停哪就高亮哪",
+            "报错直接标在那一行"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "vscode",
+          "to": "lsp",
+          "label": "请求"
+        },
+        {
+          "from": "vscode",
+          "to": "preview",
+          "label": "在编辑器里看"
+        }
+      ]
+    },
+    {
+      "id": "parser",
+      "title": "语法解析",
+      "kind": "text",
+      "summary": "把文本变成程序能推理的结构",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "parser/tokens",
+          "title": "先分词",
+          "kind": "code",
+          "w": 150,
+          "h": 92,
+          "body": "source → tokens\n名字、字符串、括号\n都变成带位置的记号",
+          "edges": [
+            {
+              "from": "parser/tokens",
+              "to": "parser/ast",
+              "label": "拼成树"
+            }
+          ]
+        },
+        {
+          "id": "parser/ast",
+          "title": "再成树",
+          "kind": "text",
+          "w": 186,
+          "h": 76,
+          "lines": [
+            "语法树：谁包着谁",
+            "每个节点都记着行号和列号"
+          ],
+          "edges": [
+            {
+              "from": "parser/ast",
+              "to": "parser/recover",
+              "label": "出错时兜住"
+            }
+          ]
+        },
+        {
+          "id": "parser/recover",
+          "title": "写错也能往下走",
+          "kind": "text",
+          "w": 212,
+          "h": 76,
+          "lines": [
+            "少个括号不整体崩",
+            "猜一下，接着解析，把错攒起来"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "parser",
+          "to": "lsp",
+          "label": "语法树直接喂过去"
+        },
+        {
+          "from": "parser",
+          "to": "model",
+          "label": "语法树"
+        }
+      ]
+    },
+    {
+      "id": "lsp",
+      "title": "语言服务",
+      "kind": "text",
+      "summary": "补全、跳转、报错，都从这份模型来",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "lsp/complete",
+          "title": "补全",
+          "kind": "text",
+          "w": 160,
+          "h": 76,
+          "lines": [
+            "输入到一半列出候选",
+            "只给这一层能写的东西"
+          ],
+          "edges": [
+            {
+              "from": "lsp/complete",
+              "to": "lsp/hover",
+              "label": "共用一份上下文"
+            }
+          ]
+        },
+        {
+          "id": "lsp/hover",
+          "title": "悬停与跳转",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "悬停看一句话说明",
+            "点名字跳到声明处"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "title": "语义模型",
+      "kind": "text",
+      "summary": "一张「谁是谁、谁连谁」的表",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "model/elements",
+          "title": "元素",
+          "kind": "text",
+          "summary": "人 / 系统 / 容器 / 组件",
+          "w": 240,
+          "h": 86,
+          "children": [
+            {
+              "id": "model/elements/kind",
+              "title": "类型判定",
+              "kind": "code",
+              "w": 244,
+              "h": 76,
+              "body": "if (el.kind) return el.kind\nreturn parent.kind ?? 'system'"
+            }
+          ],
+          "edges": [
+            {
+              "from": "model/elements",
+              "to": "model/relations",
+              "label": "连起来"
+            },
+            {
+              "from": "model/elements",
+              "to": "model/tags",
+              "label": "打标签"
+            }
+          ]
+        },
+        {
+          "id": "model/relations",
+          "title": "关系",
+          "kind": "text",
+          "w": 193,
+          "h": 76,
+          "lines": [
+            "A 调用 B，加一句话",
+            "关系也有 id，能被别人引用"
+          ]
+        },
+        {
+          "id": "model/tags",
+          "title": "标签",
+          "kind": "text",
+          "w": 166,
+          "h": 76,
+          "lines": [
+            "打个 #legacy 之类的标",
+            "后面按标签挑子集画图"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "model",
+          "to": "check",
+          "label": "过一遍"
+        },
+        {
+          "from": "model",
+          "to": "views",
+          "label": "切片"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": "校验器",
+      "kind": "text",
+      "summary": "画之前先把明显错的挑出来",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "check/dup",
+          "title": "重名",
+          "kind": "text",
+          "w": 199,
+          "h": 76,
+          "lines": [
+            "同一个作用域里两个同名元素",
+            "直接报错，位置指到那一行"
+          ],
+          "edges": [
+            {
+              "from": "check/dup",
+              "to": "check/dangling",
+              "label": "都过了才算干净"
+            }
+          ]
+        },
+        {
+          "id": "check/dangling",
+          "title": "悬空引用",
+          "kind": "text",
+          "w": 212,
+          "h": 76,
+          "lines": [
+            "关系指向一个不存在的名字",
+            "或者视图里点名了一个没定义的"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "check",
+          "to": "layout",
+          "label": "错的就别画"
+        }
+      ]
+    },
+    {
+      "id": "views",
+      "title": "视图",
+      "kind": "text",
+      "summary": "模型的一个切片，不是另一份模型",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "views/slice",
+          "title": "切片",
+          "kind": "text",
+          "w": 199,
+          "h": 76,
+          "lines": [
+            "从一个元素出发，往外走几层",
+            "走出来的就是这张图"
+          ],
+          "edges": [
+            {
+              "from": "views/slice",
+              "to": "views/include",
+              "label": "按规则挑"
+            }
+          ]
+        },
+        {
+          "id": "views/include",
+          "title": "包含规则",
+          "kind": "text",
+          "w": 173,
+          "h": 76,
+          "lines": [
+            "include 某些元素或标签",
+            "exclude 掉噪音"
+          ],
+          "edges": [
+            {
+              "from": "views/include",
+              "to": "views/seq",
+              "label": "也能出时序"
+            }
+          ]
+        },
+        {
+          "id": "views/seq",
+          "title": "时序视图",
+          "kind": "text",
+          "w": 186,
+          "h": 76,
+          "lines": [
+            "另一套画法：横轴是参与者",
+            "纵轴是时间"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "views",
+          "to": "styles",
+          "label": "决定观感"
+        },
+        {
+          "from": "views",
+          "to": "layout",
+          "label": "要画哪块"
+        }
+      ]
+    },
+    {
+      "id": "styles",
+      "title": "样式",
+      "kind": "text",
+      "summary": "配色、字号、密度，都是数据不是代码",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "styles/palette",
+          "title": "配色",
+          "kind": "text",
+          "w": 173,
+          "h": 76,
+          "lines": [
+            "一种颜色代表一类元素",
+            "同一类在哪张图里都同色"
+          ],
+          "edges": [
+            {
+              "from": "styles/palette",
+              "to": "styles/type",
+              "label": "一起决定观感"
+            }
+          ]
+        },
+        {
+          "id": "styles/type",
+          "title": "字号",
+          "kind": "text",
+          "w": 173,
+          "h": 76,
+          "lines": [
+            "标题、说明、技术栈三级",
+            "密度决定留白多少"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "styles",
+          "to": "layout",
+          "label": "尺寸与配色"
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "布局",
+      "kind": "text",
+      "summary": "决定每个框放哪、线怎么绕",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "layout/layers",
+          "title": "先分层",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "谁依赖谁就排第几层",
+            "同一层横着并排"
+          ],
+          "edges": [
+            {
+              "from": "layout/layers",
+              "to": "layout/cross",
+              "label": "再调顺序"
+            }
+          ]
+        },
+        {
+          "id": "layout/cross",
+          "title": "再减交叉",
+          "kind": "text",
+          "w": 160,
+          "h": 76,
+          "lines": [
+            "同一层里换个顺序",
+            "交叉少的那种排法留下"
+          ],
+          "edges": [
+            {
+              "from": "layout/cross",
+              "to": "layout/coords",
+              "label": "定坐标"
+            }
+          ]
+        },
+        {
+          "id": "layout/coords",
+          "title": "最后算坐标",
+          "kind": "text",
+          "w": 160,
+          "h": 76,
+          "lines": [
+            "每个框的中心点",
+            "每条边从哪出、从哪进"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "layout",
+          "to": "diagram",
+          "label": "每个框的坐标"
+        },
+        {
+          "from": "layout",
+          "to": "router",
+          "label": "每条线的两端"
+        },
+        {
+          "from": "layout",
+          "to": "interact",
+          "label": "位置与缩放"
+        }
+      ]
+    },
+    {
+      "id": "diagram",
+      "title": "画框",
+      "kind": "text",
+      "summary": "每个元素变成一个矩形",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "diagram/node",
+          "title": "元素节点",
+          "kind": "text",
+          "w": 186,
+          "h": 76,
+          "lines": [
+            "标题、说明、技术栈",
+            "有孩子的画成带边框的容器"
+          ],
+          "edges": [
+            {
+              "from": "diagram/node",
+              "to": "diagram/group",
+              "label": "装进容器"
+            }
+          ]
+        },
+        {
+          "id": "diagram/group",
+          "title": "容器边界",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "孩子排在父的框里",
+            "父的框跟着孩子长大"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "diagram",
+          "to": "export",
+          "label": "导一张"
+        },
+        {
+          "from": "diagram",
+          "to": "site",
+          "label": "一整套图"
+        }
+      ]
+    },
+    {
+      "id": "router",
+      "title": "画线",
+      "kind": "text",
+      "summary": "线要绕开卡片，不能从字上压过去",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "router/bezier",
+          "title": "相邻层之间",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "一条平滑的三次曲线",
+            "两端都贴着卡片边"
+          ],
+          "edges": [
+            {
+              "from": "router/bezier",
+              "to": "router/lane",
+              "label": "跳层走通道"
+            }
+          ]
+        },
+        {
+          "id": "router/lane",
+          "title": "跳层怎么走",
+          "kind": "text",
+          "w": 212,
+          "h": 76,
+          "lines": [
+            "走右侧的通道",
+            "绕过去再拐回来，不切中间那排"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "router",
+          "to": "site",
+          "label": "线也算进去"
+        }
+      ]
+    },
+    {
+      "id": "interact",
+      "title": "交互",
+      "kind": "text",
+      "summary": "能点、能拖、能放大",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "interact/zoom",
+          "title": "缩放平移",
+          "kind": "text",
+          "w": 239,
+          "h": 76,
+          "lines": [
+            "滚轮缩，按住拖",
+            "文字始终按屏幕像素画，缩了也不糊"
+          ],
+          "edges": [
+            {
+              "from": "interact/zoom",
+              "to": "interact/drill",
+              "label": "放大了再下钻"
+            }
+          ]
+        },
+        {
+          "id": "interact/drill",
+          "title": "下钻",
+          "kind": "text",
+          "w": 199,
+          "h": 76,
+          "lines": [
+            "卡片放大到一定程度摊开内部",
+            "还是在同一张画布上"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "interact",
+          "to": "preview",
+          "label": "嵌进编辑器"
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "title": "导出图片",
+      "kind": "text",
+      "summary": "png / svg，拿去贴文档",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "export/png",
+          "title": "png",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "定死尺寸",
+            "方便贴到聊天窗口"
+          ],
+          "edges": [
+            {
+              "from": "export/png",
+              "to": "export/svg",
+              "label": "同一份图两种格式"
+            }
+          ]
+        },
+        {
+          "id": "export/svg",
+          "title": "svg",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "矢量，放大不糊",
+            "能再改颜色"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "site",
+      "title": "静态站点",
+      "kind": "text",
+      "summary": "一整套图 + 侧边导航",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "site/nav",
+          "title": "导航",
+          "kind": "text",
+          "w": 150,
+          "h": 76,
+          "lines": [
+            "图与图之间跳",
+            "面包屑回到上一层"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "title": "编辑器内嵌",
+      "kind": "text",
+      "summary": "不离开代码就看到图",
+      "w": 240,
+      "h": 86,
+      "children": [
+        {
+          "id": "preview/inline",
+          "title": "嵌一块画布",
+          "kind": "text",
+          "w": 193,
+          "h": 76,
+          "lines": [
+            "就是一个 iframe / webview",
+            "跟网站里那套是同一份代码"
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "src",
+      "to": "parser",
+      "label": "文本"
+    },
+    {
+      "from": "cli",
+      "to": "parser",
+      "label": "读工程"
+    },
+    {
+      "from": "vscode",
+      "to": "lsp",
+      "label": "请求"
+    },
+    {
+      "from": "parser",
+      "to": "lsp",
+      "label": "语法树直接喂过去"
+    },
+    {
+      "from": "parser",
+      "to": "model",
+      "label": "语法树"
+    },
+    {
+      "from": "mcp",
+      "to": "model",
+      "label": "直接查"
+    },
+    {
+      "from": "model",
+      "to": "check",
+      "label": "过一遍"
+    },
+    {
+      "from": "model",
+      "to": "views",
+      "label": "切片"
+    },
+    {
+      "from": "views",
+      "to": "styles",
+      "label": "决定观感"
+    },
+    {
+      "from": "check",
+      "to": "layout",
+      "label": "错的就别画"
+    },
+    {
+      "from": "views",
+      "to": "layout",
+      "label": "要画哪块"
+    },
+    {
+      "from": "styles",
+      "to": "layout",
+      "label": "尺寸与配色"
+    },
+    {
+      "from": "layout",
+      "to": "diagram",
+      "label": "每个框的坐标"
+    },
+    {
+      "from": "layout",
+      "to": "router",
+      "label": "每条线的两端"
+    },
+    {
+      "from": "layout",
+      "to": "interact",
+      "label": "位置与缩放"
+    },
+    {
+      "from": "diagram",
+      "to": "export",
+      "label": "导一张"
+    },
+    {
+      "from": "diagram",
+      "to": "site",
+      "label": "一整套图"
+    },
+    {
+      "from": "router",
+      "to": "site",
+      "label": "线也算进去"
+    },
+    {
+      "from": "interact",
+      "to": "preview",
+      "label": "嵌进编辑器"
+    },
+    {
+      "from": "cli",
+      "to": "export",
+      "label": "一条命令出图"
+    },
+    {
+      "from": "vscode",
+      "to": "preview",
+      "label": "在编辑器里看"
+    },
+    {
+      "from": "check/dup",
+      "to": "check/dangling",
+      "label": "都过了才算干净"
+    },
+    {
+      "from": "cli/build",
+      "to": "cli/serve",
+      "label": "同一套内核"
+    },
+    {
+      "from": "diagram/node",
+      "to": "diagram/group",
+      "label": "装进容器"
+    },
+    {
+      "from": "export/png",
+      "to": "export/svg",
+      "label": "同一份图两种格式"
+    },
+    {
+      "from": "interact/zoom",
+      "to": "interact/drill",
+      "label": "放大了再下钻"
+    },
+    {
+      "from": "layout/layers",
+      "to": "layout/cross",
+      "label": "再调顺序"
+    },
+    {
+      "from": "layout/cross",
+      "to": "layout/coords",
+      "label": "定坐标"
+    },
+    {
+      "from": "lsp/complete",
+      "to": "lsp/hover",
+      "label": "共用一份上下文"
+    },
+    {
+      "from": "model/elements",
+      "to": "model/relations",
+      "label": "连起来"
+    },
+    {
+      "from": "model/elements",
+      "to": "model/tags",
+      "label": "打标签"
+    },
+    {
+      "from": "parser/tokens",
+      "to": "parser/ast",
+      "label": "拼成树"
+    },
+    {
+      "from": "parser/ast",
+      "to": "parser/recover",
+      "label": "出错时兜住"
+    },
+    {
+      "from": "router/bezier",
+      "to": "router/lane",
+      "label": "跳层走通道"
+    },
+    {
+      "from": "src/workspace",
+      "to": "src/element",
+      "label": "里面声明"
+    },
+    {
+      "from": "src/element",
+      "to": "src/relation",
+      "label": "连起来"
+    },
+    {
+      "from": "styles/palette",
+      "to": "styles/type",
+      "label": "一起决定观感"
+    },
+    {
+      "from": "views/slice",
+      "to": "views/include",
+      "label": "按规则挑"
+    },
+    {
+      "from": "views/include",
+      "to": "views/seq",
+      "label": "也能出时序"
+    }
+  ],
+  "crossEdges": [
+    {
+      "from": "model",
+      "to": "mcp",
+      "label": "工具直接读模型"
+    }
+  ]
+}

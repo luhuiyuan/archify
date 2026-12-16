@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LOD Canvas · 组件示例</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff}
+  #host{position:fixed;inset:0}
+</style>
+</head>
+<body>
+  <div id="host"></div>
+
+  <script type="module">
+    import { createLodCanvas } from '../lod-canvas.js';
+
+    const data = await (await fetch('./examples/likec4.lod.json')).json();
+
+    const view = createLodCanvas(document.querySelector('#host'), {
+      data,
+      hint: '从上往下读一遍 · 悬停亮起 · <b>单击卡片</b>看它内部怎么做',
+      onActivate: ({ id, title, open }) => console.log(open ? '展开' : '收起', id, title),
+    });
+
+    // 可以在控制台里玩：
+    //   view.open('model')      展开某个节点
+    //   view.collapseAll()      全部收起
+    //   view.fit(400)           带缓动回到全景
+    window.view = view;
+  </script>
+</body>
+</html>
