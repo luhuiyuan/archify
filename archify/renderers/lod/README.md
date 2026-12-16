@@ -176,7 +176,20 @@ LLM can generate or edit one small file at a time:
 ```sh
 node build-lod-data.mjs doc -o lod.json
 node build-lod-data.mjs doc -o build/lod.json --split build/system   # one file per level
+node build-lod-data.mjs doc -o lod.json --output lod.html --hint "单击卡片看内部" --quality showcase
 ```
+
+Two shapes, one rule — **a node with children is a directory with `_index.md`,
+a pure concept card is a single `.md` file**:
+
+```
+parser/_index.md      -> a container: title, ## 顺序, ## 边
+parser/tokens.md      -> a leaf card: title, summary, and a list / code block / table
+```
+
+`--output` / `--hint` / `--quality` fill `meta.output` / `meta.hint` /
+`meta.quality_profile`; `meta.output` is what `archify deliver` uses to derive a
+portable POSIX-relative path.
 
 `examples/likec4-doc/` is the full 53-node example (inside this folder);
 `../../examples/likec4.lod.json` is its compiled output, which is what the

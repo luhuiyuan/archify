@@ -283,7 +283,7 @@ function scan(srcDir) {
   return { nodes, shared, errors };
 }
 
-function buildTree(nodes, shared) {
+function buildTree(nodes, shared, metaExtra = {}) {
   const { order, cross, title, edges: rootEdges } = shared;
   const errors = [];
 
@@ -352,7 +352,7 @@ function buildTree(nodes, shared) {
     data: {
       schema_version: 1,
       diagram_type: 'lod',
-      meta: { title },
+      meta: { title, ...metaExtra },
       roots,
       edges: allEdges,
       cross_edges: cross,
@@ -387,8 +387,19 @@ function main(argv) {
   const sIdx = args.indexOf('--split');
   const splitDir = sIdx >= 0 ? args[sIdx + 1] : null;
 
+  const flag = name => {
+    const i = args.indexOf('--' + name);
+    return i >= 0 ? args[i + 1] : null;
+  };
+
   const { nodes, shared, errors: scanErrors } = scan(path.resolve(srcDir));
-  const { data, errors, count } = buildTree(nodes, shared);
+  // meta 里除标题外的交付字段：输出文件名会被 deliver 用来判断是不是可移植路径。
+  const metaExtra = {};
+  const output = flag('output') ?? path.basename(outFile).replace(/\.json$/, '.html');
+  if (output) metaExtra.output = output;
+  if (flag('hint')) metaExtra.hint = flag('hint');
+  if (flag('quality')) metaExtra.quality_profile = flag('quality');
+  const { data, errors, count } = buildTree(nodes, shared, metaExtra);
   const all = [...scanErrors, ...errors];
   if (all.length) {
     console.error('✗ 校验没过：\n  ' + all.join('\n  '));
