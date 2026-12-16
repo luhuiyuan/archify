@@ -173,7 +173,25 @@ let XE = [];
 const DATA_BASE = options.dataBase || '';
 const BASE_URL = options.baseURL || document.baseURI;
 
+let INLINE_CHUNKS = null;
+function inlineChunks(){
+  if (INLINE_CHUNKS) return INLINE_CHUNKS;
+  const el = typeof document !== 'undefined' && document.getElementById('lod-inline-data');
+  if (!el) return null;
+  try { INLINE_CHUNKS = JSON.parse(el.textContent).chunks || null; } catch {}
+  return INLINE_CHUNKS;
+}
 async function getJSON(url){
+  const emb = inlineChunks();
+  if (emb) {
+    let key = typeof url === 'string' ? url : String(url);
+    if (emb[key] == null) {
+      let path = key;
+      try { path = new URL(key, typeof location !== 'undefined' ? location.href : 'http://x/').pathname; } catch {}
+      key = Object.keys(emb).find(k => path === k || path.endsWith('/' + k));
+    }
+    if (key && emb[key] != null) return typeof emb[key] === 'string' ? JSON.parse(emb[key]) : emb[key];
+  }
   const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error(url + ' → ' + r.status);
   return r.json();
@@ -1129,7 +1147,7 @@ addEventListener('resize', ()=>dirty=true);
   let last = 0;
 
   if (options.dataBase) loadIndex().then(bootData);   // 分文件优先，取不到再退回 data
-  else if (options.data) bootData(options.data);
+  else if (options.data) bootData(options.data.roots ? options.data : options.data.index);
 
   return api;
 }
