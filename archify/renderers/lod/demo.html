@@ -22,6 +22,7 @@
 
     const view = createLodCanvas(document.querySelector('#host'), {
       data,
+      cssHref: './lod-canvas.css',
       hint: '从上往下读一遍 · 悬停亮起 · <b>单击卡片</b>看它内部怎么做',
       onActivate: ({ id, title, open }) => console.log(open ? '展开' : '收起', id, title),
     });

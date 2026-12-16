@@ -12,13 +12,14 @@
    数据格式见 README.md 与 examples/。
    ════════════════════════════════════════════════════════════════════════ */
 
-const CSS_URL = new URL('./lod-canvas.css', import.meta.url).href;
+// 样式表按需注入：只有显式给了 cssHref 才会插 <link>，方便渲染器把 CSS
+// 直接内联进产物（也避免产物里留下一个指向外部文件的引用）。
 let cssLink = null;
-function ensureCSS(){
-  if (cssLink || document.querySelector('link[data-lod-canvas]')) return;
+function ensureCSS(href){
+  if (!href || cssLink || document.querySelector('link[data-lod-canvas]')) return;
   cssLink = document.createElement('link');
   cssLink.rel = 'stylesheet';
-  cssLink.href = CSS_URL;
+  cssLink.href = href;
   cssLink.setAttribute('data-lod-canvas', '');
   document.head.appendChild(cssLink);
 }
@@ -29,7 +30,7 @@ const ESC = s => String(s == null ? '' : s)
 
 export function createLodCanvas(host, options = {}){
   if (!host) throw new Error('createLodCanvas: 需要一个宿主元素');
-  if (options.css !== false) ensureCSS();
+  if (options.css !== false) ensureCSS(options.cssHref);
 
   const UID = 'lod' + (++SEQ) + '_';
   const root = host;

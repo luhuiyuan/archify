@@ -79,6 +79,7 @@ const view = createLodCanvas(host, options);
 | `dataBase` | `''` | URL prefix for split files, e.g. `'system/'` with an `lod.index.json` index. Falls back to `data` when the fetch fails. |
 | `indexFile` | `'lod.index.json'` | Index file name inside `dataBase`. |
 | `baseURL` | `document.baseURI` | Base for resolving `dataBase` and per-node `file`. |
+| `cssHref` | — | URL of the stylesheet to inject. Omitted: nothing is injected, which is what the Archify renderer wants because it inlines the CSS. |
 | `chrome` | `true` | Draw the built-in overlay: title bar, depth ruler, scale readout, "fit" and "play" buttons. `false` leaves a bare canvas. |
 | `title` / `hint` | from data | Overlay copy. |
 | `onActivate` | — | `({ id, title, open }) => void`, fired when a card is clicked. |
