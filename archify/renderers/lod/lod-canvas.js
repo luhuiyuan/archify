@@ -223,7 +223,7 @@ function nodeOf(spec, lv, parent){
     _file: spec.file || spec.md || null,
     _md: !!spec.md, _count: spec.n || 0,
   };
-  if (spec.html) { n.kind = 'md'; n.html = spec.html; }
+  if (spec.html) { n.kind = 'md'; n.html = spec.html; n._mdLoaded = true; }
   if (spec.kind === 'code')    n.code  = spec.body || '';
   if (spec.kind === 'text')    n.lines = spec.lines || (spec.body ? String(spec.body).split('\n') : []);
   if (spec.kind === 'metrics') n.rows  = spec.rows || [];
@@ -251,12 +251,40 @@ function leafDOM(n){
   return d;
 }
 
+/* 卡面与正文的像素尺寸都由浏览器实测，数据文件里不存 w/h */
+function sizeLeafFromDOM(n){
+  const lf = n._lf; if (!lf) return;
+  const probe = lf.cloneNode(true);
+  probe.style.cssText = 'position:absolute;left:-99999px;top:0;inset:auto;width:max-content;height:auto;visibility:hidden;pointer-events:none;box-shadow:none;';
+  const md = probe.querySelector('.md');
+  if (md) md.style.display = 'none';
+  n._el.appendChild(probe);
+  const fw = clamp(Math.round(probe.offsetWidth), 110, 320);
+  const fh = Math.max(34, Math.round(probe.offsetHeight));
+  if (md && n._mdLoaded){
+    md.style.display = '';
+    probe.style.width = 'max-content';
+    const natW = probe.offsetWidth;
+    const w = clamp(Math.round(natW), 180, 340);
+    probe.style.width = w + 'px';
+    n._fullW = w;
+    n._fullH = Math.max(fh, Math.round(probe.offsetHeight));
+  }
+  probe.remove();
+  n.w0 = fw; n.h0 = fh;
+  n._dwF = n._mdLoaded ? (n._fullW || fw) : fw;
+  n._dhF = n._mdLoaded ? (n._fullH || fh) : fh;
+  if (!n._mdLoaded) { n._sw = fw; n._sh = fh; }
+}
+
 function mountLeaf(n){
   const lf = leafDOM(n);
   n._el.appendChild(lf);
   n._lf = lf;
   n._lfSum = lf.querySelector('.lsum');
   n._lfMd = lf.querySelector('.md');
+  sizeLeafFromDOM(n);
+  dirty = true;
 }
 
 function mountBox(n){
@@ -302,7 +330,7 @@ function hydrate(n, spec){
   n.t = spec.title || n.t;
   if (spec.summary !== undefined) n.s = spec.summary;
   n.warn = spec.warn;
-  if (spec.html) { n.kind = 'md'; n.html = spec.html; }
+  if (spec.html) { n.kind = 'md'; n.html = spec.html; n._mdLoaded = true; }
   if (spec.kind === 'code')    n.code  = spec.body || '';
   if (spec.kind === 'text')    n.lines = spec.lines || [];
   if (spec.kind === 'metrics') n.rows  = spec.rows || [];
@@ -320,11 +348,9 @@ function hydrate(n, spec){
 function fillLeafMd(n, chunk){
   n.html = chunk.html || '';
   n.kind = 'md';
-  n._fullW = chunk.w || n.w0;
-  n._fullH = chunk.h || n.h0;
   n._mdLoaded = true;
   n._el.innerHTML = '';
-  mountLeaf(n);
+  mountLeaf(n);                     // mountLeaf 实测卡面与正文尺寸
   n._d = 0;                         // 和容器一样从卡面长到正文
 }
 

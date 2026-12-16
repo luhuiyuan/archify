@@ -166,19 +166,12 @@ function compileSource(srcDir) {
 
       if (hasMd) {
         const src = fs.readFileSync(mdFile, 'utf8');
-        const [w, h] = mdSize(src);
         node.kind = 'md';
         node.html = marked.parse(src);
-        node.w = w; node.h = h;
       } else if (hasFlow) {
-        const [w, h] = faceSize(rec.title, rec.summary || '');
-        node.w = w; node.h = h;
         const inner = buildLayer(subDir, false);
         node.children = inner.children;
         node.edges = inner.edges;
-      } else {
-        const [w, h] = faceSize(rec.title, rec.summary || '');
-        node.w = w; node.h = h;
       }
       children.push(node);
     }

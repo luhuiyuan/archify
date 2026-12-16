@@ -46,8 +46,7 @@ export function lodDataFiles(diagram) {
   const files = {};
   const face = (node, prefix) => {
     const nodePath = prefix ? `${prefix}/${node.id}` : node.id;
-    const [fw, fh] = faceSize(node.title, node.summary);
-    const out = { id: node.id, title: node.title, w: fw, h: fh };
+    const out = { id: node.id, title: node.title };
     if (node.summary) out.summary = node.summary;
     if (node.warn) out.warn = true;
     if (node.children && node.children.length) {
@@ -61,7 +60,7 @@ export function lodDataFiles(diagram) {
     } else if (typeof node.html === 'string') {
       const rel = `${nodePath}.json`;
       out.md = rel;
-      files[rel] = JSON.stringify({ html: node.html, w: node.w, h: node.h });
+      files[rel] = JSON.stringify({ html: node.html });
     }
     return out;
   };
