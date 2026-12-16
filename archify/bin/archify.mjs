@@ -83,6 +83,7 @@ async function commandDoctor() {
     class: 'payments.class.json',
     timeline: 'payment-incident.timeline.json',
     waterfall: 'checkout-request.waterfall.json',
+    lod: 'likec4.lod.json',
     explainer: 'delivery.explainer.json',
   };
 

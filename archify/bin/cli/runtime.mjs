@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const skillRoot = path.resolve(__dirname, '..', '..');
 
-export const TYPES = new Set(['architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle', 'erd', 'tree', 'class', 'timeline', 'waterfall', 'explainer']);
+export const TYPES = new Set(['architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle', 'erd', 'tree', 'class', 'timeline', 'waterfall', 'lod', 'explainer']);
 
 function artifactIdentity(artifact) {
   return { sha256: createHash('sha256').update(artifact).digest('hex'), bytes: artifact.byteLength };
@@ -64,7 +64,7 @@ ${commands.join('\n')}
   (finalize --out-dir relocates browser-check and default finalize receipts; HTML and its delivery receipt stay at the requested output path)
 
 Types:
-  architecture, workflow, sequence, dataflow, lifecycle, erd, tree, class, timeline, waterfall, explainer
+  architecture, workflow, sequence, dataflow, lifecycle, erd, tree, class, timeline, waterfall, lod, explainer
 
 Explainer writing checks (validate, deliver, finalize, patch):
   --writing warn|strict|off (default: warn)

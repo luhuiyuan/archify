@@ -349,7 +349,14 @@ function buildTree(nodes, shared) {
   const roots = order.map(build);
   roots.forEach(attach);
   return {
-    data: { schema: 'lod-canvas/1', title, roots, edges: allEdges, crossEdges: cross },
+    data: {
+      schema_version: 1,
+      diagram_type: 'lod',
+      meta: { title },
+      roots,
+      edges: allEdges,
+      cross_edges: cross,
+    },
     errors,
     count: Object.keys(nodes).length,
   };
@@ -397,11 +404,11 @@ function main(argv) {
     fs.mkdirSync(splitDir, { recursive: true });
     const files = {};
     const index = {
-      schema: data.schema,
-      title: data.title,
+      schema: 'lod-canvas/1',
+      title: data.meta.title,
       roots: data.roots.map(r => split(r, 0, files)),
       edges: data.edges,
-      crossEdges: data.crossEdges,
+      crossEdges: data.cross_edges,
     };
     fs.writeFileSync(path.join(splitDir, 'lod.index.json'), JSON.stringify(index, null, 2) + '\n');
     for (const [name, sub] of Object.entries(files)) {

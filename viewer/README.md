@@ -12,9 +12,9 @@ and legend previews, `route-probe.js` for directed paths and Route Journey,
 `export-cleanup.js` for its private SVG clone cleanup, `css/` for the ordered
 main Viewer stylesheet fragments, `fonts.css` for the licensed embedded WOFF2
 subsets, and `template.source.html` for the remaining shell.
-`lod-canvas/` is a standalone, framework-free LOD canvas component (ESM, no build
-step) plus its Markdown-tree compiler; it is not part of the single-file Viewer
-assembly, so it is imported directly and needs no regeneration.
+`archify/renderers/lod/` ships the LOD canvas as its own renderer: its engine is a
+standalone ESM component (no build step), so it does not take part in the
+single-file Viewer assembly above and needs no regeneration.
 
 `archify/assets/template.html` is the committed generated artifact, consumed
 unchanged by all ten renderers and the installed Skill. These maintainer

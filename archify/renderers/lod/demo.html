@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>LOD Canvas · 组件示例</title>
+<title>LOD Canvas · component demo</title>
 <style>
   html,body{margin:0;height:100%;background:#fff}
   #host{position:fixed;inset:0}
@@ -13,9 +13,12 @@
   <div id="host"></div>
 
   <script type="module">
-    import { createLodCanvas } from '../lod-canvas.js';
+    import { createLodCanvas } from './lod-canvas.js';
 
-    const data = await (await fetch('./examples/likec4.lod.json')).json();
+    const ir = await (await fetch('../../../examples/likec4.lod.json')).json();
+    // demo 读的是渲染器 IR，转成引擎的文档格式
+    const data = { title: ir.meta.title, roots: ir.roots, edges: ir.edges || [],
+                   crossEdges: ir.cross_edges || [] };
 
     const view = createLodCanvas(document.querySelector('#host'), {
       data,

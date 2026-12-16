@@ -29,7 +29,7 @@ const ESC = s => String(s == null ? '' : s)
 
 export function createLodCanvas(host, options = {}){
   if (!host) throw new Error('createLodCanvas: 需要一个宿主元素');
-  ensureCSS();
+  if (options.css !== false) ensureCSS();
 
   const UID = 'lod' + (++SEQ) + '_';
   const root = host;

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { openLoopbackUrl } from './open-artifact.mjs';
+import { TYPES } from './cli/runtime.mjs';
 import { resolveOutputPath } from '../renderers/shared/output-path.mjs';
 import { sameLocation } from '../renderers/shared/path-semantics.mjs';
 import {
@@ -26,7 +27,10 @@ const defaultDebounceMs = 400;
 const defaultPollMs = 800;
 const defaultStopGraceMs = 3000;
 const defaultStopKillMs = 750;
-const diagramTypes = new Set(['architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle', 'erd', 'tree', 'class', 'timeline', 'waterfall']);
+// Single source of truth: the dispatcher's registry, so a new renderer does not
+// have to be re-listed here. Explainers keep their own preparation path and are
+// intentionally not previewable through this loop.
+const diagramTypes = new Set([...TYPES].filter(type => type !== 'explainer'));
 let previewCommitSequence = 0;
 
 function sha256(value) {

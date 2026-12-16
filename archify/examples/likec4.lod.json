@@ -1,6 +1,12 @@
 {
-  "schema": "lod-canvas/1",
-  "title": "LikeC4 是怎么跑起来的",
+  "schema_version": 1,
+  "diagram_type": "lod",
+  "meta": {
+    "title": "LikeC4 是怎么跑起来的",
+    "output": "likec4.lod.html",
+    "hint": "从上往下读一遍 · 悬停亮起 · 单击卡片看它内部怎么做",
+    "quality_profile": "showcase"
+  },
   "roots": [
     {
       "id": "src",
@@ -33,7 +39,7 @@
           "id": "src/element",
           "title": "元素声明",
           "kind": "code",
-          "w": 200,
+          "w": 201,
           "h": 92,
           "body": "api = container '订单服务' {\n  technology 'Go'\n}",
           "edges": [
@@ -222,7 +228,7 @@
           "id": "parser/recover",
           "title": "写错也能往下走",
           "kind": "text",
-          "w": 212,
+          "w": 213,
           "h": 76,
           "lines": [
             "少个括号不整体崩",
@@ -335,7 +341,7 @@
           "id": "model/tags",
           "title": "标签",
           "kind": "text",
-          "w": 166,
+          "w": 167,
           "h": 76,
           "lines": [
             "打个 #legacy 之类的标",
@@ -368,7 +374,7 @@
           "id": "check/dup",
           "title": "重名",
           "kind": "text",
-          "w": 199,
+          "w": 200,
           "h": 76,
           "lines": [
             "同一个作用域里两个同名元素",
@@ -386,7 +392,7 @@
           "id": "check/dangling",
           "title": "悬空引用",
           "kind": "text",
-          "w": 212,
+          "w": 213,
           "h": 76,
           "lines": [
             "关系指向一个不存在的名字",
@@ -414,7 +420,7 @@
           "id": "views/slice",
           "title": "切片",
           "kind": "text",
-          "w": 199,
+          "w": 200,
           "h": 76,
           "lines": [
             "从一个元素出发，往外走几层",
@@ -672,7 +678,7 @@
           "id": "router/lane",
           "title": "跳层怎么走",
           "kind": "text",
-          "w": 212,
+          "w": 213,
           "h": 76,
           "lines": [
             "走右侧的通道",
@@ -718,7 +724,7 @@
           "id": "interact/drill",
           "title": "下钻",
           "kind": "text",
-          "w": 199,
+          "w": 200,
           "h": 76,
           "lines": [
             "卡片放大到一定程度摊开内部",
@@ -1013,7 +1019,7 @@
       "label": "也能出时序"
     }
   ],
-  "crossEdges": [
+  "cross_edges": [
     {
       "from": "model",
       "to": "mcp",

@@ -3,7 +3,7 @@
   "version": "3.3.5",
   "private": true,
   "type": "module",
-  "description": "JSON-IR diagram renderers (architecture / workflow / sequence / dataflow / lifecycle / erd / class / tree / timeline / waterfall).",
+  "description": "JSON-IR diagram renderers (architecture / workflow / sequence / dataflow / lifecycle / erd / class / tree / timeline / waterfall / lod).",
   "license": "Apache-2.0",
   "bin": {
     "archify": "./bin/archify.mjs"

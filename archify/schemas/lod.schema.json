@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tt-a1i/archify/schemas/lod.schema.json",
+  "title": "Archify LOD Canvas",
+  "description": "A whole system on one canvas: every node may carry its own nested diagram, expanded in place when clicked.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "diagram_type",
+    "meta",
+    "roots"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "diagram_type": {
+      "const": "lod"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "output": {
+          "$ref": "common.schema.json#/$defs/portableOutputPath"
+        },
+        "quality_profile": {
+          "$ref": "common.schema.json#/$defs/qualityProfile"
+        },
+        "hint": {
+          "type": "string",
+          "description": "Interaction hint rendered in the canvas header; HTML is allowed."
+        },
+        "locale": {
+          "$ref": "common.schema.json#/$defs/locale"
+        },
+        "translations": {
+          "$ref": "common.schema.json#/$defs/translations"
+        },
+        "source_references": {
+          "$ref": "common.schema.json#/$defs/sourceReferences"
+        }
+      }
+    },
+    "roots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Edges of the root level. Per-node edges are merged into the same table.",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "cross_edges": {
+      "type": "array",
+      "description": "Edges that skip layers; drawn above the cards on the outer channel.",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[^\\s]+$",
+      "description": "Node id, unique inside its parent container."
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/id"
+        },
+        "to": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "One line under the title."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "text",
+            "code",
+            "metrics"
+          ],
+          "description": "How a leaf card renders its body. Containers ignore it."
+        },
+        "warn": {
+          "type": "boolean",
+          "description": "Render the card in the warning hue."
+        },
+        "w": {
+          "type": "number",
+          "minimum": 80,
+          "maximum": 520
+        },
+        "h": {
+          "type": "number",
+          "minimum": 48,
+          "maximum": 400
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "lang": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ],
+            "items": false
+          }
+        },
+        "file": {
+          "type": "string",
+          "description": "Lazy container: children live in this sidecar and load on first expand."
+        },
+        "children": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "description": "Edges between this node's children.",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      }
+    }
+  }
+}

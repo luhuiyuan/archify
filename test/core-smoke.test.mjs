@@ -21,6 +21,7 @@ const examples = [
   ['class', 'payments.class.json', 'types'],
   ['timeline', 'payment-incident.timeline.json', 'events'],
   ['waterfall', 'checkout-request.waterfall.json', 'spans'],
+  ['lod', 'likec4.lod.json', 'roots'],
   ['explainer', 'delivery.explainer.json', 'panels'],
 ];
 
@@ -52,6 +53,33 @@ function assertDiagram(output, document, collection) {
     const bundle = JSON.parse(payload.childNodes.map((node) => node.value || '').join(''));
     assert.equal(JSON.parse(bundle.sourceText).meta.id, document.meta.id);
     assert.equal(bundle.source.sha256, createHash('sha256').update(bundle.sourceText).digest('hex'));
+    return;
+  }
+  if (document.diagram_type === 'lod') {
+    // A LOD canvas is data plus a DOM engine: there is no SVG scene to inspect,
+    // so the static artifact must carry the authored tree and the engine.
+    const html = fs.readFileSync(output, 'utf8');
+    assert.match(html, /data-archify-artifact="canvas"/, 'the canvas artifact must declare its family');
+    assert.match(html, /function createLodCanvas\(/, 'the canvas engine must be inlined');
+    const embedded = /const __lodData = (\{[\s\S]*?\});\n/.exec(html);
+    assert.ok(embedded, 'the canvas must embed its diagram data');
+    const data = JSON.parse(embedded[1].replace(/<\\\//g, '</'));
+    const ids = [];
+    const walk = (nodes) => {
+      for (const node of nodes || []) {
+        ids.push(node.id);
+        for (const edge of node.edges || []) {
+          assert.ok(edge.from && edge.to, `${node.id} declares an edge without both endpoints`);
+        }
+        walk(node.children);
+      }
+    };
+    walk(data.roots);
+    for (const item of document.roots) {
+      assert.ok(ids.includes(item.id), `the canvas is missing authored root node ${item.id}`);
+      assert.ok(html.includes(item.title), `the canvas must retain the authored title ${item.title}`);
+    }
+    assert.equal(ids.length, new Set(ids).size, 'canvas node ids must be unique');
     return;
   }
   const svg = elements.find((node) => node.tagName === 'svg' && attribute(node, 'role') === 'img');

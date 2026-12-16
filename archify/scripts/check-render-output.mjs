@@ -2,6 +2,7 @@
 
 import fs from 'node:fs';
 import { decodeHtmlAttr, decodeHtmlText, findExplainerMarkup, checkExplainerHtml, scanDomDiagramMarkup } from '../explainer/check.mjs';
+import { isCanvasArtifact, checkCanvasHtml } from '../renderers/lod/check.mjs';
 import { analyzeSvgPath, isDiagonalSegment } from '../renderers/shared/svg-path-analysis.mjs';
 import { drawnPathRectClearance, prepareCrossingPath, visibleCrossings } from '../renderers/shared/route-crossings.mjs';
 import { arrowheadMarkerDefinitions, arrowheadTriangle, markerApproach, maskCoversArrowhead } from '../renderers/shared/arrowhead.mjs';
@@ -209,6 +210,10 @@ function scanDiagramMarkup(source, { maxSvgBytes } = {}) {
 export function checkRenderOutputHtml(html, { file = '<memory>', artifact, maxSvgBytes } = {}) {
   const markup = findExplainerMarkup(html);
   if (markup) return checkExplainerHtml(html, { file, artifact, markup });
+
+  // A LOD canvas ships data plus a DOM engine, not an SVG scene, so it is
+  // judged by the canvas family instead of the SVG checks below.
+  if (isCanvasArtifact(html)) return checkCanvasHtml(html, { file, artifact });
 
   const maxCrossingPairChecks = positiveIntegerEnvironment(
     'ARCHIFY_CHECK_MAX_CROSSING_PAIR_CHECKS',

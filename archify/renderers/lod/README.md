@@ -17,8 +17,45 @@ const view = createLodCanvas(document.querySelector('#host'), { data });
 view.fit();
 ```
 
-`demo.html` is the runnable reference (`python3 -m http.server` in this folder,
-then open `/demo.html`).
+`demo.html` is the runnable reference; serve the package folder so the relative
+example path resolves:
+
+```sh
+cd archify && python3 -m http.server 8000
+# open http://localhost:8000/renderers/lod/demo.html
+```
+
+## As an Archify renderer
+
+```sh
+cd archify
+node bin/archify.mjs render lod examples/likec4.lod.json /tmp/likec4.lod.html
+node bin/archify.mjs render lod spec.lod.json out.html --quality showcase
+```
+
+The IR is the shared envelope plus a nested tree:
+
+```jsonc
+{
+  "schema_version": 1,
+  "diagram_type": "lod",
+  "meta": { "title": "How LikeC4 runs", "hint": "单击卡片看内部" },
+  "roots": [ { "id": "parser", "title": "Parsing", "kind": "text",
+               "summary": "…", "children": [ /* same shape, any depth */ ],
+               "edges": [{ "from": "a", "to": "b", "label": "AST" }] } ],
+  "edges": [ /* root level */ ],
+  "cross_edges": [ /* skip-layer edges */ ]
+}
+```
+
+Schema: [`../../schemas/lod.schema.json`](../../schemas/lod.schema.json). Example:
+[`../../examples/likec4.lod.json`](../../examples/likec4.lod.json).
+
+Unlike the ten SVG renderers this one does **not** fill `assets/template.html`.
+A LOD canvas is a DOM + camera engine, not a static SVG scene, so the renderer
+emits its own single-file shell with the engine, stylesheet and data inlined.
+Input loading, schema validation, diagnostics and the atomic output write are
+still the shared ones (`loadDiagram` / `publishOutputAtomically`).
 
 ## Why it works this way
 
@@ -140,8 +177,44 @@ node build-lod-data.mjs doc -o lod.json
 node build-lod-data.mjs doc -o build/lod.json --split build/system   # one file per level
 ```
 
-`examples/likec4-doc/` is the full 53-node example; `examples/likec4.lod.json` is
-its compiled output.
+`examples/likec4-doc/` is the full 53-node example (inside this folder);
+`../../examples/likec4.lod.json` is its compiled output, which is what the
+renderer consumes.
+
+## How far the Archify plumbing reaches
+
+| Command | State |
+| --- | --- |
+| `archify render lod in.json out.html` | works |
+| `archify validate lod in.json` | works — canvas family, 9 artifact checks |
+| `archify deliver lod in.json out.html` | works — writes the `.delivery.json` sidecar |
+| `archify finalize lod in.json out.html` | works — validate → deliver → check → browser-check all pass |
+| `archify preview lod in.json` | works — live re-render on save |
+| `archify doctor` | `[ok] lod renderer, schema, and example` |
+| `archify export-svg lod` | not applicable — a canvas has no SVG scene to export |
+| Viewer chrome (fit/export/radar/route, theme, `locales/`) | not wired; the canvas ships its own overlay |
+| `compare` / `delta`, `recipes/scenarios.mjs`, `guide` | not wired, so `archify guide` will not suggest `lod` |
+
+The artifact is a second *family* next to the SVG one rather than a variant of it.
+`render-lod.mjs` marks the page with `data-archify-artifact="canvas"`;
+`renderers/lod/check.mjs` claims that marker inside
+`scripts/check-render-output.mjs` before the SVG checks run, and returns the same
+receipt shape (`ok / family / artifact / checks / diagnostics / composition`), so
+every downstream gate keeps working unchanged. The nine checks worth knowing:
+
+| Check | What it proves |
+| --- | --- |
+| `canvas_root` | the empty host `<div id="lod-root">` is there |
+| `canvas_data` / `canvas_diagram_type` | the embedded data parses and is a `lod` document |
+| `canvas_roots` | at least one root node |
+| `canvas_unique_ids` | no duplicate node ids anywhere in the tree |
+| `canvas_edge_endpoints` | every edge, at every depth, names a node that exists |
+| `canvas_engine` | `createLodCanvas` is inlined |
+| `canvas_self_contained` | no remote script/style/image — the file opens offline |
+| `canvas_title` | a non-empty `<title>` |
+
+Because the artifact carries `data-quality-profile`, `validate` rejects a
+`showcase` deliverable that produced warnings, exactly like the SVG types.
 
 ## Limits
 
