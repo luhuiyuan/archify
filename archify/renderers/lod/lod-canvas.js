@@ -251,24 +251,41 @@ function leafDOM(n){
   return d;
 }
 
-/* 卡面与正文的像素尺寸都由浏览器实测，数据文件里不存 w/h */
+/* 卡面与正文的像素尺寸都由浏览器实测，数据文件里不存 w/h。
+   测量必须放进已在文档里的宿主：节点刚 mount 时还可能处于游离状态，
+   游离元素的 offsetWidth/offsetHeight 恒为 0。 */
+let MEASURE_HOST = null;
+function measureHost(){
+  if (!MEASURE_HOST || !MEASURE_HOST.isConnected){
+    MEASURE_HOST = document.createElement('div');
+    MEASURE_HOST.className = 'lodc-host';
+    MEASURE_HOST.setAttribute('aria-hidden', 'true');
+    MEASURE_HOST.style.cssText = 'position:fixed!important;left:-99999px!important;top:0!important;width:0!important;height:0!important;overflow:visible!important;visibility:hidden!important;pointer-events:none!important;';
+    document.body.appendChild(MEASURE_HOST);
+  }
+  return MEASURE_HOST;
+}
 function sizeLeafFromDOM(n){
   const lf = n._lf; if (!lf) return;
   const probe = lf.cloneNode(true);
-  probe.style.cssText = 'position:absolute;left:-99999px;top:0;inset:auto;width:max-content;height:auto;visibility:hidden;pointer-events:none;box-shadow:none;';
+  probe.style.cssText = 'position:absolute;left:0;top:0;inset:auto;box-sizing:border-box;width:max-content;height:auto;visibility:hidden;pointer-events:none;box-shadow:none;';
   const md = probe.querySelector('.md');
   if (md) md.style.display = 'none';
-  n._el.appendChild(probe);
-  const fw = clamp(Math.round(probe.offsetWidth), 110, 320);
-  const fh = Math.max(34, Math.round(probe.offsetHeight));
+  measureHost().appendChild(probe);
+  // 卡面实际宽度就是 wrap 宽度（border-box 外框），所以按外框量。
+  const fw = clamp(Math.ceil(probe.getBoundingClientRect().width), 110, 320);
+  // 以最终夹取后的宽度再量一次高度：长摘要会折行，必须按实际折行算。
+  // 留 2px 余量，避免亚像素宽度差导致实际卡片多折一行被裁。
+  probe.style.width = Math.max(60, fw - 2) + 'px';
+  const fh = Math.max(34, Math.ceil(probe.getBoundingClientRect().height));
   if (md && n._mdLoaded){
     md.style.display = '';
     probe.style.width = 'max-content';
     const natW = probe.offsetWidth;
     const w = clamp(Math.round(natW), 180, 340);
-    probe.style.width = w + 'px';
+    probe.style.width = Math.max(120, w - 2) + 'px';
     n._fullW = w;
-    n._fullH = Math.max(fh, Math.round(probe.offsetHeight));
+    n._fullH = Math.max(fh, Math.ceil(probe.getBoundingClientRect().height));
   }
   probe.remove();
   n.w0 = fw; n.h0 = fh;
